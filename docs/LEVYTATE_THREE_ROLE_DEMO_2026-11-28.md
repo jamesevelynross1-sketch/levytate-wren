@@ -24,7 +24,7 @@ Role switching lasts 30 minutes. If it expires, sign in again through Internal d
 
 The People workspace contains Sam and three direct reports:
 
-- **Taylor Reed:** a prepared Data analyst application draft, ready to submit during the demo.
+- **Taylor Reed:** one prepared Data analyst application. Its first presentation starts at **Draft**. After the operator prepares a repeat presentation, it starts at **More information requested**, ready for Taylor to respond and resubmit. Earlier decisions remain visible in its history.
 - **Jamie Ellis:** a separate application already awaiting manager review, useful for showing an existing queue.
 - **Riley Bennett:** an enrolled learner with a recorded progress update and manager check-in, ready to show ongoing support.
 
@@ -33,6 +33,15 @@ The catalogue contains **Northstar Learning Partner (fictional demo)** and its p
 This organisation has a configured workflow: **Employee submission → Line Manager review → Employer Admin final approval → readiness for provider handoff**. This is the selected workflow for this demonstration. It does not change the normal employer workflow or mean that an admin decision automatically enrols someone.
 
 Finance contains 12 hand-authored sample transactions across June–November 2026: a fictional £120,000 opening balance, £72,000 of receipts and £54,000 of spend, leaving **£138,000 at 26 November 2026**. These figures are not a live DAS connection or another employer's financial records.
+
+Confirm Taylor's starting state before presenting:
+
+| Starting state | What to explain | Employee action |
+| --- | --- | --- |
+| **Draft** · first presentation | Taylor has prepared the original request and is ready to submit it. | **Submit application** |
+| **More information requested** · prepared repeat | Taylor is responding to a request for further information on the same application. The previous activity remains in the record. | **Respond and resubmit** |
+
+Both routes continue through the same manager and admin reviews. A prepared repeat is an existing application being reopened; describe the status shown on screen.
 
 ## Run the demo
 
@@ -46,7 +55,7 @@ Sign in as Taylor, or select **Employee** from Demo perspective.
 
 1. On **Home**, show the next action and named owner. Expand **Getting started as an employee** to show the short explanation of the journey.
 2. Open **My Apprenticeship**. Show the employer-published Data analyst programme, role fit and programme details. Explain that the employer controls which programmes are published.
-3. Open **My Application** and continue Taylor's existing draft. Show the role-related reason, development goal and requested support. Save any small edit, then submit once.
+3. Open **My Application** and show Taylor's existing answers: the role-related reason, development goal and requested support. For a first presentation, save a small draft edit if useful, then choose **Submit application** once. For a prepared repeat, show the information request, update an answer if useful, and choose **Respond and resubmit** once.
 4. Show the resulting status and next owner. Do not start a second application.
 
 Presenter point: “The employee knows what is available, can prepare one considered application and can see who has the next action.”
@@ -81,7 +90,9 @@ Use the answer to discuss a bounded pilot and the employer's actual workflow. Av
 
 ## Repeatability and presentation boundaries
 
-Changes persist between demonstrations. Before the next prospect, ask the demo operator to restore Taylor's starting draft using the prepared reset procedure. There is **no presenter reset button**. The reset is limited to the fictional application journey and preserves its audit history; unexpected downstream enrolment requires operator review.
+Changes persist between demonstrations. Before the next prospect, ask the demo operator to prepare Taylor's application for another presentation using the reviewed restart procedure. After an application has entered the workflow, this reopens it as **More information requested**, with Taylor as the current owner. The same application, workflow and prior decisions remain recorded. The employee then uses **Respond and resubmit** to return it to manager review.
+
+There is **no presenter reset button**. The operator procedure is limited to Taylor's fictional application and preserves its audit history. An existing learner or enrolment record prevents this restart and requires operator review. Refreshing, signing out or switching roles does not reopen the application.
 
 If the starting state has changed, show its actual recorded status or use Jamie to explain the manager queue. Do not present an old decision as a fresh submission. Riley remains the example for enrolled learner oversight.
 
@@ -93,11 +104,11 @@ Copilot may be discussed as part of the product, but do not promise or present a
 
 - Open the staging URL from the delivery handover and sign in shortly before the meeting so the role-switching session is fresh.
 - Confirm **Northstar Manufacturing · Demo**, the intended name and role, and the **Demo mode** indicator. Check that the other two perspectives are available in the profile menu.
-- Check Taylor is back at the prepared draft. If a previous demonstration progressed it, arrange the operator reset before the meeting; refreshing does not restore the draft.
+- Check Taylor is ready for the employee action: **Draft** for the original presentation, or **More information requested** with Employee as the current owner after a prepared repeat. If a previous demonstration progressed it, arrange the operator restart before the meeting and use the matching action from the table above.
 - Check Sam has Taylor, Jamie and Riley as the three active direct reports. Keep Jamie available as the existing review example.
 - Check Riley's enrolled record and support context, and the fictional Finance closing balance of £138,000 at 26 November 2026.
 - Check **Review setup** opens for the admin and the employee/manager guide summaries expand at the screen size you will present.
-- Use the connected Taylor journey for the live story, and stop before creating a new enrolment. Ask the operator to prepare the next session afterwards.
+- Use the connected Taylor journey for the live story, explain whether this is an initial submission or a response to an information request, and stop before creating a new enrolment. Ask the operator to prepare the next session afterwards.
 - Keep the supplied access code separate from prospect-facing materials. Use only the fictional workspace; no external messages, real declarations or production changes are part of this demo.
 
 If a role, record or expected action differs from this guide, resolve it with the demo operator before the prospect session. Consult the delivery handover for the release's tested journey, desktop/mobile evidence and any remaining limitations.

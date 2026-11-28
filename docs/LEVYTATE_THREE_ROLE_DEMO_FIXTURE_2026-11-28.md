@@ -56,7 +56,22 @@ The initial delivery has an operator reset, not a presenter reset button:
 3. Review the emitted SQL and execute it only against staging project `njyxfjkzbprowhnuwcud`.
 4. Re-run inspection and refresh every open demo tab before the next presentation.
 
-The generator makes no network or database calls. Its SQL rechecks the exact fictional workspace, three user identities, Taylor and Sam's People records and reporting line, the expected application revision and workflow version. It refuses any downstream Taylor learner/enrolment, extra application, changed contacts or unexpected workflow. It preserves application answers, application history, command receipts and all audit records. Workflow-instance events are archived into a reset audit before the old instance is removed, allowing the next real submission to pin the published version again. Jamie and Riley are untouched.
+The generator makes no network or database calls. Its SQL rechecks the exact fictional workspace, three user identities, Taylor and Sam's People records and reporting line, the expected application revision and the published four-step workflow. It refuses any downstream Taylor learner/enrolment, extra application, changed contacts, unexpected workflow, or an oversized workflow history. It preserves application answers, the existing workflow instance, every workflow event, application history, command receipts and all audit records. It also records a snapshot and the previous/next revision and workflow lock version in a new operator audit. Jamie and Riley are untouched.
+
+The resulting state depends on whether Taylor has already submitted:
+
+| Starting condition | State after operator restart | Employee action |
+| --- | --- | --- |
+| No pinned workflow instance | Draft, owned by Employee | Submit application |
+| Existing pinned workflow, including final approval | More information requested, owned by Employee; the existing instance is `needs_information` with both `current_step_id` and `return_step_id` set to `line-manager-review` | Respond and resubmit |
+
+The second route is an explicitly reopened repeat presentation. It does not erase the earlier presentation or pretend Taylor has never applied. The saved note identifies the demo operator's restart, and earlier decisions remain historical. The real employee resubmission returns the application to the Line Manager, after which the actual manager and Employer Admin decisions are required again. Application revision and workflow lock version only increase, so stale tabs must refresh. The original submission timestamp remains intact.
+
+### Why a repeat uses resubmission
+
+The current `levytate_apply_application_command` implementation in `supabase/release-migrations/20261109181634_manager_personal_application_permissions.sql` initializes the first submission step only when `submit` creates a new workflow instance. Replacing the application status with Draft while retaining an existing instance would fail with a workflow conflict. Removing that instance is also inappropriate: its events are append-only and reference the original pinned instance.
+
+The existing command already supports the preserved-state route. `save_and_submit` maps More information requested to `resubmit`; it requires the employee's own application, the current application revision and expected workflow lock version. For a `needs_information` instance with a return step, it restores that step as active, clears the return step, increments the workflow lock, appends an employee resubmission event, and derives Awaiting Manager Review / Line Manager from the configured step. `EmployeeExperienceModule` supplies that command through its **Respond and resubmit** button, and `levytate-workspace` supplies the current lock version. The restart therefore needs no engine change, trigger bypass or deletion of evidence. The operator audit records the deliberate lock-version advance during reopening; it does not fabricate an approval or manager information-request event.
 
 If Taylor has entered pre-enrolment or the dataset has been changed, the reset deliberately stops. Inspect that state and prepare a separate explicit fixture repair; do not use broad tenant resets or the historic operational RBAC seed.
 

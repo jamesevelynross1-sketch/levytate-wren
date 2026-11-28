@@ -1,8 +1,9 @@
 /** Bounded acceptance of the prepared fictional hosted demonstration only.
  * Credentials are read from a private operator file, never printed or saved.
  * No traces, videos, storageState, cookie exports or database credentials.
- * --exercise-application deliberately advances only Taylor's existing draft;
- * the operator restores that one fixture afterwards with the reviewed reset.
+ * --exercise-application deliberately advances only Taylor's existing first
+ * draft or the audit-preserving More information requested repeat state.
+ * The operator prepares the next presentation with the reviewed restart.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -14,6 +15,7 @@ const organisationId = "3fde3629-5fc0-4588-81f4-d2858cd9a24c";
 const unrelatedOrganisationId = "ebd1d5a9-c394-4a0f-8c7f-cdac714e6cbf";
 const output = "/tmp/levytate-sales-demo-qa";
 const applicationId = "sales-demo-taylor-application";
+const workflowVersionId = "3758afe2-6259-46bb-b96f-e21988db7e9e";
 const peopleIds = ["sales-demo-manager", "sales-demo-employee", "sales-demo-jamie", "sales-demo-riley"];
 const roles = [
   { key: "admin", email: "admin.demo@levytate.test", role: "Employer Admin", perspective: "employer_admin" },
@@ -21,7 +23,7 @@ const roles = [
   { key: "employee", email: "employee.demo@levytate.test", role: "Employee", perspective: "employee", guide: "employee-getting-started" },
 ];
 const exerciseApplication = process.argv.includes("--exercise-application");
-const report = { version: 1, host, organisationId, startedAt: new Date().toISOString(), exerciseApplication, checks: [], screenshots: [], modules: [], application: { attempted: false, learnerCreationAttempted: false }, passed: false };
+const report = { version: 2, host, organisationId, startedAt: new Date().toISOString(), exerciseApplication, checks: [], screenshots: [], modules: [], application: { attempted: false, learnerCreationAttempted: false }, passed: false };
 let stage = "validate operator inputs";
 let browser;
 let deadline;
@@ -146,9 +148,41 @@ async function waitApplication(page, identity, predicate, label) {
   }
   throw new AcceptanceFailure(label);
 }
+async function checkFinanceEvidence(page) {
+  stage = "admin: verify the visible fictional finance balance";
+  const balance = page.getByTestId("levy-funding-planner").getByText("Latest evidenced DAS balance", { exact: true }).locator("..");
+  await balance.getByText("£138,000", { exact: true }).waitFor({ state: "visible" });
+  await balance.getByText(/^Evidence: 2026-11-26(?: · historical)?$/).waitFor({ state: "visible" });
+  check("admin: Finance visibly reports £138,000 with evidence dated 26 November 2026", true);
+}
+async function checkRileyEvidence(page, identity) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await openModule(page, identity, "Learners");
+  stage = "admin: verify Riley's existing enrolled learner evidence";
+  const row = page.getByTestId("learner-row").filter({ has: page.getByText("Riley Bennett", { exact: true }) });
+  const status = row.getByTestId("learner-status-badge");
+  await status.waitFor({ state: "visible" });
+  check("admin: Riley is visibly Enrolled in the learner list", (await status.innerText()).trim() === "Enrolled");
+  await row.getByTestId("learner-open-record").click();
+  await page.getByRole("heading", { name: "Riley Bennett", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("img", { name: "Learning progress: 22% actual, 25% target", exact: true }).waitFor({ state: "visible" });
+  const progress = page.getByRole("heading", { name: "Progress", exact: true }).locator("../..");
+  await progress.getByText("Riley has completed the first reporting project and is preparing evidence for the next review.", { exact: true }).waitFor({ state: "visible" });
+  check("admin: Riley visibly has 22% actual progress against 25% target and the recorded project evidence", true);
+  const checkIn = page.getByRole("heading", { name: "Manager check-in", exact: true }).locator("../..");
+  const details = checkIn.locator("details");
+  if (await details.getAttribute("open") === null) await details.locator("summary").click();
+  await checkIn.getByText("Sam Carter", { exact: true }).waitFor({ state: "visible" });
+  await checkIn.getByText("Fictional check-in: learning is relevant to the workplace reporting project.", { exact: true }).waitFor({ state: "visible" });
+  await checkIn.getByText("Continue regular manager support.", { exact: true }).waitFor({ state: "visible" });
+  check("admin: Riley's visible manager check-in names Sam and shows the recorded support", true);
+  for (const width of [1440, 390]) await capture(page, identity, "riley-learner", width);
+}
 async function approve(page, identity, module, dialogName, note) {
   await openModule(page, identity, module);
   stage = `${identity.key}: review Taylor's existing application`;
+  const before = (await workspace(page, identity)).data.applications.find((item) => item.id === applicationId);
+  check(`${identity.key}: approval uses Taylor's active pinned workflow`, before?.workflow?.instance?.state === "active" && before.workflow.instance.workflowVersionId === workflowVersionId && before.currentOwner === identity.role);
   if (identity.key === "manager") {
     await page.locator("article").filter({ has: page.getByRole("heading", { name: "Taylor Reed", exact: true }) }).getByRole("button", { name: "Review application", exact: true }).click();
   } else {
@@ -163,6 +197,8 @@ async function approve(page, identity, module, dialogName, note) {
   await dialog.getByRole("button", { name: "Approve", exact: true }).click();
   const response = await responsePromise;
   check(`${identity.key}: actual workflow approval is accepted`, response?.status() === 200);
+  const command = response.request().postDataJSON();
+  check(`${identity.key}: approval sends the current revision and workflow lock`, command?.applicationId === applicationId && command.expectedRevision === before.revision && command.expectedLockVersion === before.workflow.instance.lockVersion);
   check(`${identity.key}: decision reload completes`, Boolean(await navigation));
   await waitApp(page);
 }
@@ -214,8 +250,10 @@ try {
   ]) {
     await session.page.setViewportSize({ width: 1440, height: 1000 });
     await openModule(session.page, session.identity, module);
+    if (module === "Finance") await checkFinanceEvidence(session.page);
     for (const width of [1440, 390]) await capture(session.page, session.identity, name, width);
   }
+  await checkRileyEvidence(admin.page, admin.identity);
   await admin.page.setViewportSize({ width: 1440, height: 1000 });
   await openModule(admin.page, admin.identity, "Home");
   stage = "admin: review the setup wizard";
@@ -225,19 +263,30 @@ try {
   for (const width of [1440, 390]) await capture(admin.page, admin.identity, "setup-review", width);
 
   if (exerciseApplication) {
-    stage = "guard Taylor's starting draft before the optional application exercise";
+    stage = "guard Taylor's first-run or prepared repeat state before the optional application exercise";
     const initial = await workspace(employee.page, employee.identity);
-    const draft = initial.data.applications.find((item) => item.id === applicationId);
-    check("Taylor's one prepared application is still Draft before exercising it", draft?.status === "Draft" && draft.employeeId === "sales-demo-employee" && initial.data.applications.length === 1 && !draft.workflow);
-    report.application = { attempted: true, applicationId, startingStatus: "Draft", learnerCreationAttempted: false };
+    const starting = initial.data.applications.find((item) => item.id === applicationId);
+    check("Taylor has only the fixed prepared application, owned by Employee, with a current revision", initial.data.applications.length === 1 && starting?.employeeId === "sales-demo-employee" && starting.apprenticeshipStandardId === "ST0118" && starting.currentOwner === "Employee" && Number.isSafeInteger(starting.revision) && starting.revision >= 0);
+    const instance = starting.workflow?.instance;
+    const firstRun = starting.status === "Draft" && !starting.workflow;
+    const repeat = starting.status === "More information requested" && starting.workflow?.version?.id === workflowVersionId && instance?.organisationId === organisationId && instance.applicationId === applicationId && instance.workflowVersionId === workflowVersionId && instance.state === "needs_information" && instance.currentStepId === "line-manager-review" && instance.returnStepId === "line-manager-review" && Number.isSafeInteger(instance.lockVersion) && instance.lockVersion >= 1;
+    check("Taylor starts in the original Draft or the exact audit-preserving repeat state", firstRun || repeat);
+    check("Taylor has no learner or enrolment record before the application exercise", !initial.data.learnerRecords.some((record) => record.employeeId === "sales-demo-employee" || record.applicationId === applicationId) && !initial.data.enrolments.some((record) => record.employeeId === "sales-demo-employee" || record.applicationId === applicationId));
+    const submitLabel = repeat ? "Respond and resubmit" : "Submit application";
+    report.application = { attempted: true, applicationId, startingStatus: starting.status, startingRevision: starting.revision, repeatPresentation: Boolean(repeat), startingWorkflowLock: instance?.lockVersion ?? null, learnerCreationAttempted: false, operatorResetRequired: true };
     saveReport();
     for (const session of Object.values(sessions)) await session.page.setViewportSize({ width: 1440, height: 1000 });
     await openModule(employee.page, employee.identity, "My Application");
-    stage = "employee: submit Taylor's existing draft once";
+    stage = `employee: ${repeat ? "respond and resubmit" : "submit"} Taylor's existing application once`;
     const submitResponse = employee.page.waitForResponse((response) => new URL(response.url()).pathname === "/api/levytate-workspace" && response.request().method() === "POST").catch(() => null);
-    await employee.page.getByRole("button", { name: "Submit application", exact: true }).click();
-    check("employee: actual application submission is accepted", (await submitResponse)?.status() === 200);
-    await waitApplication(employee.page, employee.identity, (item) => ["Submitted to Line Manager", "Awaiting Manager Review"].includes(item.status) && item.currentOwner === "Line Manager", "employee submission is persisted for manager review");
+    await employee.page.getByRole("button", { name: submitLabel, exact: true }).click();
+    const response = await submitResponse;
+    check(`employee: actual ${repeat ? "resubmission" : "application submission"} is accepted`, response?.status() === 200);
+    const command = response.request().postDataJSON();
+    check("employee: submission sends the fixed application and current revision", command?.type === "saveApplication" && command.application?.id === applicationId && command.expectedRevision === starting.revision);
+    if (repeat) check("employee: resubmission carries the existing workflow lock used by expectedLockVersion", command.application.workflow?.instance?.id === instance.id && command.application.workflow.instance.lockVersion === instance.lockVersion);
+    const submitted = await waitApplication(employee.page, employee.identity, (item) => ["Submitted to Line Manager", "Awaiting Manager Review"].includes(item.status) && item.currentOwner === "Line Manager" && item.workflow?.instance?.state === "active" && item.workflow.instance.currentStepId === "line-manager-review" && item.workflow.instance.workflowVersionId === workflowVersionId && item.revision > starting.revision, "employee submission is persisted for the configured manager review");
+    if (repeat) check("employee: repeat preserves the same instance and advances its workflow lock", submitted.workflow.instance.id === instance.id && submitted.workflow.instance.lockVersion === instance.lockVersion + 1 && !submitted.workflow.instance.returnStepId);
     await approve(manager.page, manager.identity, "Approvals", "Line Manager review", "Fictional live demonstration: role fit, protected learning time and manager support reviewed.");
     await waitApplication(admin.page, admin.identity, (item) => item.currentOwner === "Employer Admin" && item.workflow?.instance?.currentStepId === "employer-final-approval", "manager approval is persisted for Employer Admin final review");
     await approve(admin.page, admin.identity, "Applications", "Employer Admin final approval", "Fictional live demonstration: employer review complete. Approved for enrolment checks; no learner record or training start created.");
@@ -247,6 +296,7 @@ try {
     report.application.finalStatus = final.status;
     report.application.finalOwner = final.currentOwner;
     report.application.operatorResetRequired = true;
+    report.application.nextPresentationStartsWith = "More information requested";
     for (const width of [1440, 390]) await capture(employee.page, employee.identity, "application-approved", width);
   }
   report.passed = true;
