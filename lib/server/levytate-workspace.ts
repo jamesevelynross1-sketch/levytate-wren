@@ -930,14 +930,13 @@ async function assertSessionStillAllowed(session: LevyTateBetaSession) {
     }
   }
 
-  const [lead, persistentState] = await Promise.all([
-    getEarlyAccessRequestByEmail(session.email),
-    getPersistentEarlyAccessState(session.email),
-  ]);
+  // The canonical approval is sufficient. Isolated LevyTate environments do
+  // not need the marketing site's legacy subscribers table to open a demo.
+  const lead = await getEarlyAccessRequestByEmail(session.email);
+  if (lead && isBetaApprovedEarlyAccessStatus(lead.status)) return;
 
-  if (persistentState === "approved" || (lead && isBetaApprovedEarlyAccessStatus(lead.status))) {
-    return;
-  }
+  const persistentState = await getPersistentEarlyAccessState(session.email);
+  if (persistentState === "approved") return;
 
   throw new LevyTateWorkspacePermissionError(
     "Your LevyTate account is not fully configured. Please contact your Apprenticeship Lead.",

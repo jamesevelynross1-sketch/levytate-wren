@@ -19,17 +19,30 @@ export const demoPerspectiveOptions = [
   },
 ] as const;
 
-export type DemoPerspectiveId = (typeof demoPerspectiveOptions)[number]["id"];
-export type DemoPerspectiveRole = (typeof demoPerspectiveOptions)[number]["role"];
+export const salesDemoPerspectiveOptions = [
+  {
+    id: "employer_admin",
+    role: "Employer Admin",
+    label: "Employer Admin",
+    description: "Guided setup, approvals, people and levy planning.",
+  },
+  demoPerspectiveOptions[1],
+  demoPerspectiveOptions[2],
+] as const;
+
+export type DemoPerspectiveOption = (typeof demoPerspectiveOptions | typeof salesDemoPerspectiveOptions)[number];
+export type DemoPerspectiveId = DemoPerspectiveOption["id"];
+export type DemoPerspectiveRole = DemoPerspectiveOption["role"];
 
 export type DemoRoleSwitcherState = {
   enabled: true;
   currentPerspective: DemoPerspectiveId;
   currentRole: DemoPerspectiveRole;
   expiresAt: number;
-  options: typeof demoPerspectiveOptions;
+  options: readonly DemoPerspectiveOption[];
+  requiresReauthentication?: boolean;
 };
 
 export function isDemoPerspectiveId(value: unknown): value is DemoPerspectiveId {
-  return demoPerspectiveOptions.some((option) => option.id === value);
+  return [...demoPerspectiveOptions, ...salesDemoPerspectiveOptions].some((option) => option.id === value);
 }

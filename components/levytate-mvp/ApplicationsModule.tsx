@@ -671,6 +671,13 @@ function ConfigurableWorkflowDecisionModal({ application, onClose, onStartPreEnr
   if (!workflow) return null;
   const step = workflow.version.steps.find((item) => item.id === workflow.instance.currentStepId);
   const applicant = data.employees.find((employee) => employee.id === application.employeeId);
+  const standard = getApprenticeshipStandard(application.apprenticeshipStandardId);
+  const publishedOffers = applicationProgrammeOptions(data, application.employeeId)
+    .find((option) => option.standard.id === application.apprenticeshipStandardId)?.offers.filter((offer) => offer.published) ?? [];
+  const linkedLearners = data.learnerRecords.filter((record) => record.applicationId === application.id && record.employeeId === application.employeeId && record.recordStatus === "Active");
+  const recordedLearner = linkedLearners.length === 1 ? linkedLearners[0] : null;
+  const recordedProgramme = recordedLearner ? data.providerProgrammes.find((programme) => programme.id === recordedLearner.programmeId && programme.providerId === recordedLearner.providerId) : null;
+  const recordedProvider = recordedLearner ? data.providers.find((provider) => provider.providerId === recordedLearner.providerId) : null;
   const ownApplication = applicant?.email.toLowerCase() === meta?.userEmail.toLowerCase();
   const authorised = workflow.instance.state === "active" && !ownApplication && step?.responsibleRole === meta?.userRole;
   const actions = step?.type === "role_review" ? [{ action: "continue", label: "Continue" }] : step?.type === "role_approval" ? [{ action: "approve", label: "Approve" }] : [];
@@ -694,10 +701,49 @@ function ConfigurableWorkflowDecisionModal({ application, onClose, onStartPreEnr
   return <MvpModal title={step?.label ?? "Application decision"} eyebrow="Application workflow" onClose={onClose} wide>
     <ApplicationHandoffControls application={application} onStartPreEnrolment={onStartPreEnrolment} />
     <div className="mb-5 border-y border-[#102c3d]/[0.07] py-4"><StageTracker {...applicationTracker(application)} tone="info" /></div>
-    <p className="text-sm leading-6 text-lt-muted">Responsible role: <strong>{step?.responsibleRole}</strong>. This decision is recorded against workflow version {workflow.version.version}.</p>
-    <label className="mt-5 block text-xs font-semibold text-lt-ink">Decision note<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} className="mt-2 min-h-28 w-full rounded-xl border border-[#102c3d]/10 p-3 text-sm font-normal" /></label>
-    {!authorised ? <p className="mt-4 text-sm text-lt-muted">This step can only be completed by {step?.responsibleRole}.</p> : <div className="mt-5 flex flex-wrap gap-2">{actions.map((item) => <button key={item.action} type="button" disabled={busy} onClick={() => void decide(item.action)} className="h-10 rounded-full bg-[#102c3d] px-5 text-xs font-semibold text-white disabled:opacity-40">{item.label}</button>)}</div>}
-    {error ? <p role="alert" className="mt-4 text-xs font-semibold text-red-700">{error}</p> : null}
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2" data-testid="configured-review-context">
+      <div className="grid min-w-0 gap-4">
+        <ReviewSection title="Applicant">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ReviewFact label="Employee" value={displayEmployee(applicant)} />
+            <ReviewFact label="Current role" value={applicant?.jobTitle || "Role to confirm"} />
+            <ReviewFact label="Team" value={applicant?.department || "Department to confirm"} />
+            <ReviewFact label="Site" value={applicant?.site || "Site to confirm"} />
+          </div>
+        </ReviewSection>
+        <ReviewSection title="Applied pathway">
+          <p className="text-base font-semibold text-lt-ink">{standard?.title ?? application.apprenticeshipStandardId}</p>
+          <p className="mt-1 text-sm text-lt-muted">{standard ? `Level ${standard.level} · ${standard.referenceCode}` : "Recorded standard reference"}</p>
+          {recordedLearner ? <div className="mt-4 grid gap-3">
+            <ReviewFact label="Recorded programme" value={recordedProgramme?.programmeName || "Programme details no longer available"} />
+            <ReviewFact label="Recorded provider" value={recordedProvider?.providerName || "Provider details to confirm"} />
+          </div> : <>
+            <p className="mt-3 text-sm leading-6 text-lt-secondary">This application records the apprenticeship pathway. The programme and provider are confirmed during pre-enrolment.</p>
+            {publishedOffers.length ? <div className="mt-4 border-t border-lt-border pt-3">
+              <h4 className="text-sm font-semibold text-lt-ink">Published programme options</h4>
+              <ul className="mt-2 grid gap-2">{publishedOffers.map((offer) => <li key={offer.programmeId} className="rounded-lg border border-lt-border bg-white px-3 py-3"><p className="text-sm font-semibold text-lt-ink">{offer.programmeName}</p><p className="mt-1 text-sm text-lt-muted">{offer.providerName}</p></li>)}</ul>
+            </div> : <p className="mt-3 text-sm text-lt-muted">No current published provider option is recorded for this pathway. The existing application remains available for review.</p>}
+          </>}
+        </ReviewSection>
+      </div>
+      <div className="grid min-w-0 gap-4">
+        <ReviewSection title="Employee answers">
+          <div className="grid gap-3">
+            <AnswerBlock question="Reason and business benefit" answer={application.reason} />
+            <AnswerBlock question="Career and development goal" answer={application.careerGoal} />
+            <AnswerBlock question="Support and learning time needed" answer={application.supportRequired} />
+            {application.managerNote ? <AnswerBlock question="Additional application note" answer={application.managerNote} /> : null}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-lt-muted">These are the recorded application answers. Your review does not edit them.</p>
+        </ReviewSection>
+        <ReviewSection title="Your decision">
+          <p className="text-sm leading-6 text-lt-muted">Responsible role: <strong>{step?.responsibleRole}</strong>. This decision is recorded against workflow version {workflow.version.version}.</p>
+          <label className="mt-4 block text-sm font-semibold text-lt-ink">Decision note<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} className="lt-control mt-2 min-h-28 w-full p-3 text-sm font-normal leading-6" /></label>
+          {!authorised ? <p className="mt-4 text-sm text-lt-muted">This step can only be completed by {step?.responsibleRole}.</p> : <div className="mt-4 flex flex-wrap gap-2">{actions.map((item) => <button key={item.action} type="button" disabled={busy} onClick={() => void decide(item.action)} className={`lt-button ${item.action === "decline" ? "lt-danger" : item.action === "request_information" ? "lt-secondary" : "lt-primary"}`}>{item.label}</button>)}</div>}
+          {error ? <p role="alert" className="mt-4 text-sm font-semibold text-lt-risk">{error}</p> : null}
+        </ReviewSection>
+      </div>
+    </div>
     {workflow.events?.length ? <section className="mt-6 border-t border-[#102c3d]/[0.07] pt-5"><p className="text-xs font-semibold uppercase tracking-[0.13em] text-lt-muted">Workflow history</p><div className="mt-3 grid gap-2">{workflow.events.map((event) => { const eventStep = workflow.version.steps.find((item) => item.id === event.stepId); return <div key={event.id} className="rounded-xl bg-[#f8fbfa] px-4 py-3"><p className="text-sm font-semibold text-lt-ink">{workflowEventLabel(event.action, eventStep?.label)}</p><p className="mt-1 text-xs text-lt-muted">{new Date(event.createdAt).toLocaleDateString("en-GB")} · {event.actorLabel ?? event.actorRole}</p>{event.note ? <p className="mt-2 text-xs leading-5 text-lt-muted">{event.note}</p> : null}</div>; })}</div></section> : null}
   </MvpModal>;
 }

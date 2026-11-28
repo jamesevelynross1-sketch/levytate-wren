@@ -30,6 +30,7 @@ import { EmployeeEligibilityPanel } from "@/components/levytate-mvp/EmployeeElig
 import { PersonalProgrammeDiscovery } from "@/components/levytate-mvp/PersonalProgrammeDiscovery";
 import { ownDevelopmentPerson } from "@/lib/levytate/mvp/programme-discovery";
 import { ClientMutationRecovery } from "@/components/levytate-mvp/ClientMutationRecovery";
+import { EmployeeGettingStarted } from "@/components/levytate-mvp/RoleGettingStarted";
 
 type EmployeeModuleTarget = "Home" | "My Programme" | "My Application" | "My Support" | "Copilot" | "Knowledge";
 
@@ -91,8 +92,9 @@ export function EmployeeHomeModule({ onNavigate }: { onNavigate: (target: Employ
   const context = useEmployeeContext(data);
   const nextAction = nextEmployeeAction(context, data);
   const closed = closedApplicationOutcome(context.application);
+  const gettingStarted = <EmployeeGettingStarted employee={context.employee} managerLabel={context.employee ? managerName(data, context.employee) : "Manager not assigned"} programmeAvailable={context.programmeAvailable} hasApplication={Boolean(context.application)} configurableWorkflow={Boolean(meta?.applicationWorkflowPublished || context.application?.workflow)} onNavigate={onNavigate} />;
 
-  if (!context.employee) return <EmployeeSetupNotice />;
+  if (!context.employee) return <div className="grid gap-5"><EmployeeSetupNotice />{gettingStarted}</div>;
 
   return (
     <div className="grid gap-5">
@@ -103,11 +105,13 @@ export function EmployeeHomeModule({ onNavigate }: { onNavigate: (target: Employ
         </div>
       </section>
 
+      {gettingStarted}
+
       <section className="lt-panel p-5 sm:p-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-lt-accent">Your journey</p><h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-lt-ink">Good to see you, {firstName(context.employee.name)}.</h2></div><button type="button" onClick={() => onNavigate("Copilot")} className="min-h-11 self-start rounded-xl border border-[#102c3d]/10 px-4 text-xs font-semibold text-lt-ink hover:bg-[#f4f8f5]">Ask LevyTate Copilot</button></div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-lt-accent">Your journey</p><h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-lt-ink">Good to see you, {firstName(context.employee.name)}.</h2></div><button type="button" onClick={() => onNavigate("Copilot")} className="lt-button lt-secondary self-start">Ask LevyTate Copilot</button></div>
         <div className="mt-5 grid gap-3 md:grid-cols-3"><EmployeeSummaryTile label={closed ? "Recorded programme" : "Recommended programme"} value={context.programmeName} /><EmployeeSummaryTile label={closed ? "Latest application" : "Current application"} value={employeeStatusLabel(context.application)} /><EmployeeSummaryTile label="Line manager" value={managerName(data, context.employee)} /></div>
         {context.application ? <div className="mt-5 border-t border-[#102c3d]/[0.07] pt-5"><ApplicationProgress application={context.application} compact /></div> : null}
-        {closed ? <button type="button" onClick={() => onNavigate("My Application")} className="mt-4 min-h-11 rounded-xl border border-[#102c3d]/15 px-4 text-xs font-semibold text-lt-ink">View application record</button> : null}
+        {closed ? <button type="button" onClick={() => onNavigate("My Application")} className="lt-button lt-secondary mt-4">View application record</button> : null}
       </section>
 
       {meta?.storageMode === "supabase" ? data.learnerRecords.filter((record) => record.employeeId === context.employee?.id && record.recordStatus === "Active" && record.lifecycleStatus === "pre_enrolment").map((record) => <EmployeeEligibilityPanel key={record.id} learnerId={record.id} />) : null}
@@ -862,11 +866,12 @@ function applicationStateContent(context: EmployeeContext, data: MvpWorkspaceDat
 
 function nextEmployeeAction(context: EmployeeContext, data: MvpWorkspaceData): EmployeeActionSummary {
   if (!context.application && !context.programmeAvailable) {
+    const publishedOptions = data.organisationProgrammes.some((programme) => programme.status === "Active");
     return {
-      primaryLabel: "View programme status",
+      primaryLabel: publishedOptions ? "Explore programmes" : "View programme status",
       target: "My Programme",
-      heading: "No apprenticeship programme is available yet.",
-      copy: "Your Apprenticeship Lead needs to publish a relevant programme before you can start an application.",
+      heading: publishedOptions ? "Find the right programme for your role." : "No apprenticeship programme is available yet.",
+      copy: publishedOptions ? "Explore the programme options published by your employer. Your Apprenticeship Lead needs to confirm a suitable pathway for your role before you apply." : "Your Apprenticeship Lead needs to publish a relevant programme before you can start an application.",
       owner: "Apprenticeship Lead",
     };
   }

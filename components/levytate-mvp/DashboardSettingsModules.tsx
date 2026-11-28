@@ -1,15 +1,17 @@
 "use client";
 import { useCatalogueAction } from "@/components/levytate-mvp/useCatalogueAction";
 
-import { Check, ChevronDown, Target } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Target } from "lucide-react";
 import { EmployerSetupJourney } from "@/components/levytate-mvp/EmployerSetupJourney";
 import { useEffect, useState, type FormEvent } from "react";
 import { FormField, FormGrid, MvpPanel, StatusBadge } from "@/components/levytate-mvp/MvpUi";
 import { workspaceFieldGuidance } from "@/components/levytate-mvp/SetupContextHelp";
 import { useMvpWorkspace } from "@/components/levytate-mvp/MvpWorkspaceStore";
 import { ManagerActionsHome } from "@/components/levytate-mvp/ManagerActionsHome";
+import { ManagerGettingStarted } from "@/components/levytate-mvp/RoleGettingStarted";
 import type { EmployerSetupProgress } from "@/components/levytate-mvp/useEmployerSetupProgress";
 import { isEmployerSetupRole } from "@/lib/levytate/mvp/employer-setup";
+import { ownDevelopmentPerson } from "@/lib/levytate/mvp/programme-discovery";
 import type { ManagerOperationalActionListItem } from "@/lib/levytate/mvp/manager-operational-actions";
 import {
   buildNotifications,
@@ -171,18 +173,23 @@ export function LineManagerHomeModule({ onNavigate, onOpenApplicationReview }: {
   const { data, meta } = useMvpWorkspace();
   const [allActionsMode, setAllActionsMode] = useState(false);
   const [reviewActions, setReviewActions] = useState<ManagerOperationalActionListItem[]>([]);
+  const manager = ownDevelopmentPerson(data, meta?.userEmail ?? "");
+  const managerId = manager?.id;
 
   useEffect(() => {
     setAllActionsMode(new URLSearchParams(window.location.search).get("actions") === "all");
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    setReviewActions([]);
+    if (!managerId) return;
     void fetch("/api/levytate-manager/actions?kind=application_review", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Review actions unavailable")))
-      .then((body: { actions?: ManagerOperationalActionListItem[] }) => setReviewActions(body.actions ?? []))
-      .catch(() => setReviewActions([]));
-  }, []);
-  const manager = data.employees.find((employee) =>
-    employee.status === "Active" && employee.email.trim().toLowerCase() === (meta?.userEmail ?? "").trim().toLowerCase()
-  );
-  const directReports = data.employees.filter((employee) => employee.managerId === manager?.id);
+      .then((body: { actions?: ManagerOperationalActionListItem[] }) => { if (!cancelled) setReviewActions(body.actions ?? []); })
+      .catch(() => { if (!cancelled) setReviewActions([]); });
+    return () => { cancelled = true; };
+  }, [managerId, meta?.organisationId]);
+  const directReports = manager ? data.employees.filter((employee) => employee.status === "Active" && employee.id !== manager.id && employee.managerId === manager.id) : [];
   const directReportIds = new Set(directReports.map((employee) => employee.id));
   const awaitingReview = data.applications
     .filter((application) => directReportIds.has(application.employeeId) && managerReviewStatuses.includes(application.status as typeof managerReviewStatuses[number]))
@@ -201,31 +208,37 @@ export function LineManagerHomeModule({ onNavigate, onOpenApplicationReview }: {
     ? reviewActions.find((action) => action.sourceUrl.includes(`application=${encodeURIComponent(nextApplication.id)}`)) ?? null
     : null;
 
-  if (allActionsMode) return <ManagerActionsHome kind="all" />;
+  const teamReady = Boolean(manager && directReports.length);
+  if (allActionsMode && teamReady) return <ManagerActionsHome kind="all" />;
 
   return (
     <div className="grid gap-5">
-      <section className="rounded-[1.25rem] border border-[#102c3d]/[0.07] bg-[#102c3d] p-5 text-white shadow-[0_20px_55px_rgba(16,44,61,0.12)] sm:p-6">
+      <section className="lt-hero p-5 sm:p-6" data-testid="manager-next-step">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8fe0d2]">Line Manager</p>
-            <h2 className="mt-2 text-2xl font-semibold">What needs my decision today?</h2>
-            <p className="mt-2 text-sm leading-6 text-white/62">
-              {awaitingReview.length
+            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em]">{!manager ? "Your manager account needs linking." : !directReports.length ? "Your team has not been assigned yet." : "What needs my decision today?"}</h2>
+            <p className="mt-2 text-sm leading-6 text-white/75">
+              {!manager ? "Your sign-in is not linked to one active People record. Ask your Apprenticeship Lead to check your account email and manager record."
+                : !directReports.length ? "Your manager account is linked, but no active direct reports are assigned. Your Apprenticeship Lead can connect your team in People."
+                : awaitingReview.length
                 ? `${awaitingReview.length} direct-report application${awaitingReview.length === 1 ? "" : "s"} awaiting manager review.`
                 : "No direct-report applications are awaiting review right now."}
             </p>
+            <p className="mt-3 text-xs font-semibold text-white/60">{!teamReady ? "Next owner: Your Apprenticeship Lead" : awaitingReview.length ? "Next owner: You · manager review" : `${directReports.length} active direct report${directReports.length === 1 ? "" : "s"} in your team`}</p>
           </div>
-          <button type="button" onClick={() => nextApplication ? onOpenApplicationReview(nextApplication.id) : onNavigate("My Team")} className="h-11 self-start rounded-full bg-[#ffde59] px-5 text-sm font-semibold text-lt-ink transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffde59]/35 xl:self-center">
-            {awaitingReview.length ? "Review application" : "View my team"}
+          <button type="button" onClick={() => !teamReady ? onNavigate("Knowledge") : nextApplication ? onOpenApplicationReview(nextApplication.id) : onNavigate("My Team")} className="lt-button lt-hero-action self-start focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 xl:self-center">
+            {!teamReady ? "Read manager guidance" : awaitingReview.length ? "Review application" : "View my team"}<ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
+      <ManagerGettingStarted manager={manager} directReportCount={directReports.length} awaitingReviewCount={awaitingReview.length} configurableWorkflow={Boolean(meta?.applicationWorkflowPublished)} onNavigate={onNavigate} />
+
+      {teamReady ? <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
         <MvpPanel title="Next manager decision" eyebrow="Approval review">
           {nextApplication && nextEmployee ? (
-            <button type="button" aria-label={`Open review for ${nextEmployee.name}`} onClick={() => onOpenApplicationReview(nextApplication.id)} className="w-full rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4 text-left transition hover:border-[#159b8f]/18 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/15">
+            <button type="button" aria-label={`Open review for ${nextEmployee.name}`} onClick={() => onOpenApplicationReview(nextApplication.id)} className="w-full rounded-lg border border-lt-border bg-lt-soft p-4 text-left transition-colors hover:border-lt-accent/30 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lt-accent/15">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="text-base font-semibold text-lt-ink">{nextEmployee.name}</p>
@@ -250,17 +263,17 @@ export function LineManagerHomeModule({ onNavigate, onOpenApplicationReview }: {
 
         <MvpPanel title="Direct reports needing support" eyebrow="Team support">
           <div className="grid gap-3">
-            <div className="rounded-xl bg-[#f8fbfa] px-4 py-3 ring-1 ring-[#102c3d]/[0.055]">
+            <div className="rounded-lg border border-lt-border bg-lt-soft px-4 py-3">
               <p className="text-2xl font-semibold text-lt-ink">{needingSupport.length}</p>
               <p className="mt-1 text-sm leading-6 text-lt-muted">Direct reports with a current application or learner support action.</p>
             </div>
-            <button type="button" onClick={() => onNavigate("My Team")} className="h-10 rounded-full bg-[#102c3d] px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/15">
+            <button type="button" onClick={() => onNavigate("My Team")} className="lt-button lt-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lt-accent/15">
               View my team
             </button>
           </div>
         </MvpPanel>
-      </div>
-      <ManagerActionsHome kind="manager_support" />
+      </div> : null}
+      {teamReady ? <ManagerActionsHome kind="manager_support" /> : null}
     </div>
   );
 }

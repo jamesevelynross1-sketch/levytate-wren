@@ -8,11 +8,12 @@ import {
 } from "@/lib/levytate/config/beta-access";
 import {
   demoPerspectiveOptions,
+  salesDemoPerspectiveOptions,
   isDemoPerspectiveId,
   type DemoPerspectiveId,
+  type DemoPerspectiveOption,
   type DemoRoleSwitcherState,
 } from "@/lib/levytate/demo-role-switcher";
-import { normaliseMvpUserRole } from "@/lib/levytate/mvp/rbac";
 import {
   getLevyTateSupabaseConfig,
   supabaseInsert,
@@ -23,12 +24,28 @@ export const levytateDemoControllerCookie = "levytate_demo_controller";
 export const levytateDemoControllerMaxAge = 60 * 30;
 
 const authorisedPreviewBranch = "feature/operational-rbac";
+const salesDemoPreviewBranch = "codex/levytate-free-staging-20261124";
+const salesDemoSupabaseUrl = "https://njyxfjkzbprowhnuwcud.supabase.co";
+const salesDemoWorkspaceTemplate = "levytate-sales-demo-v1";
 const controllerPurpose = "levytate-demo-controller-v1";
 
 const personaEmails: Record<DemoPerspectiveId, string> = {
+  employer_admin: "admin.demo@levytate.test",
   apprenticeship_lead: "apprenticeshiplead.demo@levytate.test",
   line_manager: "manager.demo@levytate.test",
   employee: "employee.demo@levytate.test",
+};
+
+type DemoRuntime = {
+  scope: "legacy" | "sales-staging";
+  options: readonly DemoPerspectiveOption[];
+  organisationId?: string;
+};
+
+type OrganisationRow = {
+  id: string;
+  workspace_template: string | null;
+  status: string;
 };
 
 type MembershipRow = {
@@ -46,13 +63,15 @@ type ControllerAuthorisation = {
   issuedAt: number;
   expiresAt: number;
   nonce: string;
+  scope?: DemoRuntime["scope"];
 };
 
 type ValidatedDemoContext = {
   authorisation: ControllerAuthorisation;
   controller: MembershipRow;
   currentPerspective: DemoPerspectiveId;
-  memberships: Record<DemoPerspectiveId, MembershipRow>;
+  memberships: Partial<Record<DemoPerspectiveId, MembershipRow>>;
+  runtime: DemoRuntime;
 };
 
 export class LevyTateDemoRoleSwitcherError extends Error {
@@ -67,32 +86,58 @@ export class LevyTateDemoRoleSwitcherError extends Error {
 }
 
 export function isDemoRoleSwitcherRuntimeEnabled() {
-  if (process.env.LEVYTATE_DEMO_ROLE_SWITCHER_ENABLED?.trim().toLowerCase() !== "true") return false;
+  return getDemoRuntime() !== null;
+}
+
+export function isSalesDemoPreviewDeployment() {
+  return process.env.VERCEL_ENV?.trim().toLowerCase() === "preview"
+    && process.env.VERCEL_GIT_COMMIT_REF?.trim() === salesDemoPreviewBranch;
+}
+
+/** The staging demonstration code may authenticate only its three prepared
+ * fictional accounts. This gate is mandatory even when the switcher flag or
+ * backend configuration is missing, so it cannot fall back to a wider beta gate.
+ */
+export async function assertSalesDemoLoginAccess(email: string) {
+  if (!isSalesDemoPreviewDeployment()) return;
+  const runtime = assertRuntimeEnabled();
+  if (runtime.scope !== "sales-staging" || !perspectiveForEmail(email, runtime)) {
+    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Use one of the three prepared demonstration accounts.", 403);
+  }
+  await loadDemoMembershipCluster(normaliseBetaEmail(email), runtime);
+}
+
+function getDemoRuntime(): DemoRuntime | null {
+  if (process.env.LEVYTATE_DEMO_ROLE_SWITCHER_ENABLED?.trim().toLowerCase() !== "true") return null;
 
   const vercelEnvironment = process.env.VERCEL_ENV?.trim().toLowerCase();
-  if (vercelEnvironment === "production") return false;
+  if (vercelEnvironment === "production") return null;
   if (vercelEnvironment === "preview") {
-    return process.env.VERCEL_GIT_COMMIT_REF?.trim() === authorisedPreviewBranch;
+    const branch = process.env.VERCEL_GIT_COMMIT_REF?.trim();
+    if (branch === authorisedPreviewBranch) return { scope: "legacy", options: demoPerspectiveOptions };
+    if (branch !== salesDemoPreviewBranch) return null;
+    const organisationId = process.env.LEVYTATE_DEMO_ORGANISATION_ID?.trim() ?? "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organisationId)) return null;
+    if (getLevyTateSupabaseConfig()?.url !== salesDemoSupabaseUrl) return null;
+    return { scope: "sales-staging", options: salesDemoPerspectiveOptions, organisationId };
   }
 
   return (
     process.env.NODE_ENV !== "production" &&
     process.env.LEVYTATE_DEMO_ROLE_SWITCHER_LOCAL_ENABLED?.trim().toLowerCase() === "true"
-  );
+  ) ? { scope: "legacy", options: demoPerspectiveOptions } : null;
 }
 
 export async function createDemoControllerAuthorisation(session: LevyTateBetaSession) {
-  assertRuntimeEnabled();
-  if (session.authMode !== "internal_beta") {
-    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
-  }
+  const runtime = assertRuntimeEnabled();
+  assertDemoSession(session, runtime);
 
-  const controllerEmail = configuredControllerEmail();
+  const controllerEmail = runtime.scope === "sales-staging" ? normaliseBetaEmail(session.email) : configuredControllerEmail(runtime);
   if (session.email !== controllerEmail) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
   }
 
-  const cluster = await loadDemoMembershipCluster(controllerEmail);
+  const cluster = await loadDemoMembershipCluster(controllerEmail, runtime);
   const issuedAt = Date.now();
   const authorisation: ControllerAuthorisation = {
     purpose: controllerPurpose,
@@ -101,22 +146,32 @@ export async function createDemoControllerAuthorisation(session: LevyTateBetaSes
     issuedAt,
     expiresAt: issuedAt + levytateDemoControllerMaxAge * 1000,
     nonce: randomUUID(),
+    scope: runtime.scope,
   };
 
+  const token = signControllerAuthorisation(authorisation);
   await auditDemoSwitch(cluster.controller, "demo.controller_authorised", {
     outcome: "authorised",
-    permittedRoles: demoPerspectiveOptions.map((option) => option.role),
+    permittedRoles: runtime.options.map((option) => option.role),
   });
 
-  return signControllerAuthorisation(authorisation);
+  return token;
 }
 
 export async function getDemoRoleSwitcherState(
   session: LevyTateBetaSession,
   controllerToken: string | undefined,
 ): Promise<DemoRoleSwitcherState> {
+  const runtime = assertRuntimeEnabled();
+  // A valid fixed demo identity may still read re-entry guidance after its
+  // controller cookie expires. This grants no authority to switch roles.
+  if (runtime.scope === "sales-staging" && !readControllerAuthorisation(controllerToken)) {
+    const currentPerspective = assertDemoSession(session, runtime);
+    await loadDemoMembershipCluster(normaliseBetaEmail(session.email), runtime);
+    return stateFor(runtime, currentPerspective, 0, true);
+  }
   const context = await validateDemoContext(session, controllerToken);
-  return stateFor(context.currentPerspective, context.authorisation.expiresAt);
+  return stateFor(context.runtime, context.currentPerspective, context.authorisation.expiresAt);
 }
 
 export async function switchDemoPerspective(
@@ -130,14 +185,17 @@ export async function switchDemoPerspective(
 
   const context = await validateDemoContext(session, controllerToken);
   const target = context.memberships[requestedPerspective];
-  const expected = demoPerspectiveOptions.find((option) => option.id === requestedPerspective);
-  if (!expected || normaliseMvpUserRole(target.role) !== expected.role) {
+  const expected = context.runtime.options.find((option) => option.id === requestedPerspective);
+  if (!expected || !target) {
+    throw new LevyTateDemoRoleSwitcherError("invalid_request", "Choose an available demo perspective.", 400);
+  }
+  if (target.role !== expected.role) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "That demo perspective is unavailable.", 403);
   }
 
   await auditDemoSwitch(context.controller, "demo.perspective_switched", {
     outcome: "successful",
-    fromRole: demoPerspectiveOptions.find((option) => option.id === context.currentPerspective)?.role,
+    fromRole: context.runtime.options.find((option) => option.id === context.currentPerspective)?.role,
     targetRole: expected.role,
     targetMembershipId: target.id,
   });
@@ -148,7 +206,7 @@ export async function switchDemoPerspective(
 
   return {
     sessionToken,
-    state: stateFor(requestedPerspective, context.authorisation.expiresAt),
+    state: stateFor(context.runtime, requestedPerspective, context.authorisation.expiresAt),
   };
 }
 
@@ -156,28 +214,24 @@ async function validateDemoContext(
   session: LevyTateBetaSession,
   controllerToken: string | undefined,
 ): Promise<ValidatedDemoContext> {
-  assertRuntimeEnabled();
-  if (session.authMode !== "internal_beta") {
-    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
-  }
+  const runtime = assertRuntimeEnabled();
+  const currentPerspective = assertDemoSession(session, runtime);
 
   const authorisation = readControllerAuthorisation(controllerToken);
-  if (!authorisation || authorisation.controllerEmail !== configuredControllerEmail()) {
+  const authorisedController = authorisation && (runtime.scope === "sales-staging"
+    ? authorisation.scope === "sales-staging" && Boolean(perspectiveForEmail(authorisation.controllerEmail, runtime))
+    : (!authorisation.scope || authorisation.scope === "legacy") && authorisation.controllerEmail === configuredControllerEmail(runtime));
+  if (!authorisation || !authorisedController) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "Your demo perspective authorisation has expired. Sign in again.", 401);
   }
 
-  const currentPerspective = perspectiveForEmail(session.email);
-  if (!currentPerspective) {
-    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
-  }
-
-  const cluster = await loadDemoMembershipCluster(authorisation.controllerEmail);
+  const cluster = await loadDemoMembershipCluster(authorisation.controllerEmail, runtime);
   if (cluster.organisationId !== authorisation.organisationId) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
   }
 
   const currentMembership = cluster.memberships[currentPerspective];
-  if (normaliseBetaEmail(currentMembership.email) !== session.email) {
+  if (!currentMembership || normaliseBetaEmail(currentMembership.email) !== session.email) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
   }
 
@@ -186,27 +240,42 @@ async function validateDemoContext(
     controller: cluster.controller,
     currentPerspective,
     memberships: cluster.memberships,
+    runtime,
   };
 }
 
-async function loadDemoMembershipCluster(controllerEmail: string) {
-  const uniqueEmails = [...new Set([...Object.values(personaEmails), controllerEmail])];
+async function loadDemoMembershipCluster(controllerEmail: string, runtime: DemoRuntime) {
+  const uniqueEmails = [...new Set([...runtime.options.map((option) => personaEmails[option.id]), controllerEmail])];
   const rows = await Promise.all(uniqueEmails.map(loadSingleActiveMembership));
   const byEmail = new Map(rows.map((row) => [normaliseBetaEmail(row.email), row]));
   const organisationIds = new Set(rows.map((row) => row.organisation_id));
   if (organisationIds.size !== 1) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "The demo perspectives do not share one authorised workspace.", 403);
   }
+  if (runtime.scope === "sales-staging") {
+    const organisationId = rows[0].organisation_id;
+    if (organisationId !== runtime.organisationId) {
+      throw new LevyTateDemoRoleSwitcherError("unauthorised", "The demo perspectives are outside the authorised demonstration workspace.", 403);
+    }
+    const organisations = await supabaseSelect<OrganisationRow>(requireSupabase(), "levytate_organisations", new URLSearchParams({
+      select: "id,workspace_template,status",
+      id: `eq.${runtime.organisationId}`,
+      limit: "2",
+    }));
+    if (organisations.length !== 1 || organisations[0].id !== runtime.organisationId || organisations[0].workspace_template !== salesDemoWorkspaceTemplate || organisations[0].status !== "Active") {
+      throw new LevyTateDemoRoleSwitcherError("unauthorised", "The demonstration workspace is unavailable.", 403);
+    }
+  }
 
   const memberships = Object.fromEntries(
-    demoPerspectiveOptions.map((option) => {
+    runtime.options.map((option) => {
       const membership = byEmail.get(personaEmails[option.id]);
-      if (!membership || normaliseMvpUserRole(membership.role) !== option.role) {
+      if (!membership || membership.role !== option.role) {
         throw new LevyTateDemoRoleSwitcherError("unauthorised", `The ${option.label} demo perspective is unavailable.`, 403);
       }
       return [option.id, membership];
     }),
-  ) as Record<DemoPerspectiveId, MembershipRow>;
+  ) as Partial<Record<DemoPerspectiveId, MembershipRow>>;
 
   const controller = byEmail.get(controllerEmail);
   if (!controller) {
@@ -231,7 +300,7 @@ async function loadSingleActiveMembership(email: string) {
       limit: "2",
     }),
   );
-  if (rows.length !== 1 || !rows[0].active) {
+  if (rows.length !== 1 || !rows[0].active || normaliseBetaEmail(rows[0].email) !== normaliseBetaEmail(email)) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "A required demo identity is unavailable.", 403);
   }
   return rows[0];
@@ -263,8 +332,8 @@ async function auditDemoSwitch(
   );
 }
 
-function stateFor(currentPerspective: DemoPerspectiveId, expiresAt: number): DemoRoleSwitcherState {
-  const current = demoPerspectiveOptions.find((option) => option.id === currentPerspective);
+function stateFor(runtime: DemoRuntime, currentPerspective: DemoPerspectiveId, expiresAt: number, requiresReauthentication = false): DemoRoleSwitcherState {
+  const current = runtime.options.find((option) => option.id === currentPerspective);
   if (!current) {
     throw new LevyTateDemoRoleSwitcherError("unavailable", "Demo perspectives are temporarily unavailable.", 503);
   }
@@ -273,27 +342,38 @@ function stateFor(currentPerspective: DemoPerspectiveId, expiresAt: number): Dem
     currentPerspective,
     currentRole: current.role,
     expiresAt,
-    options: demoPerspectiveOptions,
+    options: runtime.options,
+    requiresReauthentication,
   };
 }
 
-function perspectiveForEmail(email: string) {
+function perspectiveForEmail(email: string, runtime: DemoRuntime) {
   const normalised = normaliseBetaEmail(email);
-  return demoPerspectiveOptions.find((option) => personaEmails[option.id] === normalised)?.id ?? null;
+  return runtime.options.find((option) => personaEmails[option.id] === normalised)?.id ?? null;
 }
 
-function configuredControllerEmail() {
+function assertDemoSession(session: LevyTateBetaSession, runtime: DemoRuntime) {
+  const perspective = perspectiveForEmail(session.email, runtime);
+  if (session.authMode !== "internal_beta" || session.expiresAt <= Date.now() || !perspective) {
+    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
+  }
+  return perspective;
+}
+
+function configuredControllerEmail(runtime: DemoRuntime) {
   const email = normaliseBetaEmail(process.env.LEVYTATE_DEMO_CONTROLLER_EMAIL ?? "");
-  if (!email.endsWith(".test") || !perspectiveForEmail(email)) {
+  if (!email.endsWith(".test") || !perspectiveForEmail(email, runtime)) {
     throw new LevyTateDemoRoleSwitcherError("configuration", "Demo perspectives are temporarily unavailable.", 503);
   }
   return email;
 }
 
 function assertRuntimeEnabled() {
-  if (!isDemoRoleSwitcherRuntimeEnabled()) {
+  const runtime = getDemoRuntime();
+  if (!runtime) {
     throw new LevyTateDemoRoleSwitcherError("disabled", "Not found.", 404);
   }
+  return runtime;
 }
 
 function requireSupabase() {
@@ -335,6 +415,7 @@ function readControllerAuthorisation(token: string | undefined) {
       typeof value.expiresAt !== "number" ||
       typeof value.nonce !== "string" ||
       value.expiresAt <= Date.now() ||
+      value.expiresAt <= value.issuedAt ||
       value.issuedAt > Date.now() + 60_000 ||
       value.expiresAt - value.issuedAt > levytateDemoControllerMaxAge * 1000
     ) return null;

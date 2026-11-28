@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({ select: vi.fn(), all: vi.fn(), insert: vi.fn(), update: vi.fn(), remove: vi.fn(), rpc: vi.fn() }));
+const approvals = vi.hoisted(() => ({ canonical: vi.fn(), legacy: vi.fn() }));
 vi.mock("@/lib/server/levytate-supabase", async (original) => ({ ...await original<typeof import("@/lib/server/levytate-supabase")>(),
   getLevyTateSupabaseConfig: () => ({ url: "http://localhost:54321", serviceRoleKey: "fictional" }), supabaseSelect: transport.select,
   supabaseSelectAll: transport.all, supabaseInsert: transport.insert, supabaseUpdate: transport.update, supabaseDelete: transport.remove, supabaseFetchJson: transport.rpc,
 }));
 vi.mock("@/lib/server/levytate-prospect-access", () => ({ getProspectAccessForSession: async () => null }));
-vi.mock("@/lib/server/levytate-early-access", () => ({ getEarlyAccessRequestByEmail: async () => null }));
-vi.mock("@/lib/server/levytate-beta-access-grants", () => ({ getPersistentEarlyAccessState: async () => "approved" }));
+vi.mock("@/lib/server/levytate-early-access", () => ({ getEarlyAccessRequestByEmail: approvals.canonical }));
+vi.mock("@/lib/server/levytate-beta-access-grants", () => ({ getPersistentEarlyAccessState: approvals.legacy }));
 vi.mock("@/lib/server/levytate-learner-lifecycle", () => ({ getOrganisationLearnerLifecycleCollectionsForWorkspace: async () => null }));
 import { applyWorkspaceMutationForSession } from "@/lib/server/levytate-workspace";
 import { normaliseProviderRecord, normaliseProviderProgramme } from "@/lib/levytate/mvp/workspace";
@@ -19,6 +20,8 @@ const platform: LevyTateBetaSession = { email: user.email, accessLevel: "beta_ad
 const client: LevyTateBetaSession = { ...platform, accessLevel: "beta_user", authMode: "supabase_email", authSubject: user.auth_subject };
 beforeEach(() => {
   vi.clearAllMocks(); user.role = "Platform Admin";
+  approvals.canonical.mockResolvedValue(null);
+  approvals.legacy.mockResolvedValue("approved");
   transport.all.mockResolvedValue([]);
   transport.select.mockImplementation(async (_config, table, query: URLSearchParams) => {
     if (table === "levytate_users") return [user];
@@ -30,6 +33,23 @@ beforeEach(() => {
   transport.rpc.mockImplementation(async (_config, _path: string, init: RequestInit) => { const body = JSON.parse(init.body as string); const table=({saveProvider:"levytate_providers",saveProviderProgramme:"levytate_provider_programmes",saveRole:"levytate_roles",saveOrganisationProgramme:"levytate_organisation_programmes"} as Record<string,string>)[body.p_action];return {entityKey:`${table}:${body.p_entity_id}`,revision:body.p_expected_revision+1}; });
 });
 describe("actual workspace catalogue mutation service (transport isolated)", () => {
+  it("opens an approved internal demo without the optional marketing subscribers table, then enforces its employer permissions", async () => {
+    user.role = "Employer Admin";
+    approvals.canonical.mockResolvedValue({ status: "Approved", organisation: org.name, contactName: "Fictional presenter", email: user.email });
+    approvals.legacy.mockRejectedValue(new Error("Legacy subscribers table is unavailable"));
+    const demo: LevyTateBetaSession = { ...client, authMode: "internal_beta", authSubject: undefined };
+    await expect(applyWorkspaceMutationForSession(demo, { type: "saveProvider", provider: normaliseProviderRecord({ providerId: "provider-1", providerName: "Fictional" }) })).rejects.toThrow(/Only Platform Admin/);
+    expect(approvals.legacy).not.toHaveBeenCalled();
+    expect(transport.rpc).not.toHaveBeenCalled();
+  });
+  it("does not admit an unapproved internal session when legacy access storage is unavailable", async () => {
+    user.role = "Employer Admin";
+    approvals.legacy.mockRejectedValue(new Error("Legacy subscribers table is unavailable"));
+    const demo: LevyTateBetaSession = { ...client, authMode: "internal_beta", authSubject: undefined };
+    await expect(applyWorkspaceMutationForSession(demo, { type: "saveProvider", provider: normaliseProviderRecord({ providerId: "provider-1", providerName: "Fictional" }) })).rejects.toThrow("Legacy subscribers table is unavailable");
+    expect(transport.insert).not.toHaveBeenCalled();
+    expect(transport.rpc).not.toHaveBeenCalled();
+  });
   it("allows Platform Admin without People and delegates canonical targeting to the atomic command", async () => {
     await applyWorkspaceMutationForSession(platform, { type: "saveProvider", expectedRevision:0, provider: normaliseProviderRecord({ providerId: "provider-1", providerName: "Fictional provider" }) });
     const command=JSON.parse(transport.rpc.mock.calls[0][2].body);
