@@ -23,7 +23,7 @@ const roles = [
   { key: "employee", email: "employee.demo@levytate.test", role: "Employee", perspective: "employee", guide: "employee-getting-started" },
 ];
 const exerciseApplication = process.argv.includes("--exercise-application");
-const report = { version: 2, host, organisationId, startedAt: new Date().toISOString(), exerciseApplication, checks: [], screenshots: [], modules: [], application: { attempted: false, learnerCreationAttempted: false }, passed: false };
+const report = { version: 2, host, organisationId, startedAt: new Date().toISOString(), exerciseApplication, checks: [], screenshots: [], modules: [], blockedExternalRequests: [], application: { attempted: false, learnerCreationAttempted: false }, passed: false };
 let stage = "validate operator inputs";
 let browser;
 let deadline;
@@ -217,7 +217,28 @@ try {
   deadline = setTimeout(() => { stage = "bounded acceptance deadline exceeded"; void browser.close(); }, 12 * 60 * 1000);
   const sessions = {};
   for (const identity of roles) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-GB", timezoneId: "Europe/London", reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-GB", timezoneId: "Europe/London", reducedMotion: "reduce", serviceWorkers: "block" });
+    // Keep every browser request on the authorised staging origin. Public-site
+    // links, prefetches and third-party assets must not leave this test boundary.
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== base) {
+        report.blockedExternalRequests.push({ host: url.hostname, method: request.method(), type: request.resourceType() });
+        return route.abort("blockedbyclient");
+      }
+      // Inspect redirects before the browser follows them: an allowed public
+      // information path can otherwise redirect to the production website.
+      let response;
+      try { response = await route.fetch({ maxRedirects: 0, timeout: 30_000 }); }
+      catch { return route.abort("failed"); }
+      const location = response.headers().location;
+      if (location && new URL(location, request.url()).origin !== base) {
+        report.blockedExternalRequests.push({ host: new URL(location, request.url()).hostname, method: request.method(), type: request.resourceType(), redirectedFrom: url.pathname });
+        return route.fulfill({ status: 204, headers: { "cache-control": "no-store" }, body: "" });
+      }
+      await route.fulfill({ response });
+    });
     context.setDefaultTimeout(20_000);
     context.setDefaultNavigationTimeout(45_000);
     const page = await signIn(context, identity, credentials);
