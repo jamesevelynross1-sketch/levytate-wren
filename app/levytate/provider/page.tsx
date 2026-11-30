@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { getProviderDeliveryWorkspace, isProviderDeliveryEnvironmentEnabled } from "@/lib/server/levytate-provider-delivery";
-import { isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
+import { ProviderHomeDashboard } from "@/components/levytate-provider/ProviderHomeDashboard";
 import { ProviderWorkspace } from "@/components/levytate-provider/ProviderWorkspace";
+import { getProviderDeliveryWorkspace, isProviderDeliveryEnvironmentEnabled } from "@/lib/server/levytate-provider-delivery";
+import { providerCollaborationEnabled, getProviderShowcaseWorkspace, getProviderHandoffWorkspace } from "@/lib/server/levytate-provider-collaboration";
+import { isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
 import {
   levytateProviderSessionCookie,
   readAuthorisedLevyTateProviderSession,
@@ -11,8 +13,8 @@ import {
 import { getProviderWorkspaceBootstrapForSession } from "@/lib/server/levytate-service-requests";
 
 export const metadata: Metadata = {
-  title: "Opportunities | LevyTate Provider",
-  description: "Respond to employer-approved apprenticeship opportunities in LevyTate.",
+  title: "Overview | LevyTate Provider",
+  description: "Manage your authorised apprenticeship programmes, onboarding and learner delivery.",
   robots: { index: false, follow: false },
 };
 
@@ -24,18 +26,31 @@ export default async function LevyTateProviderPage() {
   const session = await readAuthorisedLevyTateProviderSession(
     cookieStore.get(levytateProviderSessionCookie)?.value,
   );
-
   if (!session) redirect("/levytate/provider/login");
 
-  const [initialWorkspace, delivery] = await Promise.all([
+  const [requests, delivery] = await Promise.all([
     isRequestsEnvironmentEnabled() ? getProviderWorkspaceBootstrapForSession(session) : Promise.resolve(null),
     isProviderDeliveryEnvironmentEnabled() ? getProviderDeliveryWorkspace(session) : Promise.resolve(null),
   ]);
 
-  // The bootstrap performs provider-membership, invitation and capability checks.
-  // A missing/disabled result must not reveal whether an invitation exists.
-  if (!initialWorkspace?.requestsEnabled && delivery) redirect("/levytate/provider/delivery");
-  if (!initialWorkspace?.requestsEnabled) notFound();
+  // Preserve the existing, separately authorised Requests experience when it is enabled.
+  // The provider Core overview is a staging-only entry to already-authorised delivery data.
+  if (requests?.requestsEnabled) {
+    return <ProviderWorkspace initialWorkspace={requests} deliveryAvailable={Boolean(delivery)} />;
+  }
+  if (!delivery) notFound();
 
-  return <ProviderWorkspace initialWorkspace={initialWorkspace} deliveryAvailable={Boolean(delivery)} />;
+  const collaborationAvailable = providerCollaborationEnabled() && delivery.employers.length > 0;
+  const [showcase, handoffs] = collaborationAvailable
+    ? await Promise.all([getProviderShowcaseWorkspace(session), getProviderHandoffWorkspace(session)])
+    : [null, null];
+
+  return (
+    <ProviderHomeDashboard
+      delivery={delivery}
+      showcases={showcase?.entries ?? []}
+      handoffs={handoffs?.handoffs ?? []}
+      collaborationAvailable={Boolean(collaborationAvailable)}
+    />
+  );
 }
