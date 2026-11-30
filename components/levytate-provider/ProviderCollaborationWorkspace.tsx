@@ -213,7 +213,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
                 </label>)}
             </div>
           </details>
-          <details className="lt-provider__disclosure" key={editor.id+"-resources"} defaultOpen={openResources}>
+          <details className="lt-provider__disclosure" key={editor.id+"-resources"} open={openResources} onToggle={event=>setOpenResources(event.currentTarget.open)}>
             <summary>Brochures &amp; resources <span className="ml-auto text-xs font-normal text-lt-muted">{editor.content.marketingLinks.length} linked</span></summary>
             <div className="lt-provider__disclosure-body">
 <p className="lt-provider__section-help">Link to brochures, case studies and videos hosted by your provider. Direct file uploads are not yet available.</p>
