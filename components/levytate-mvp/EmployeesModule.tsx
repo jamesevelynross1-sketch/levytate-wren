@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, FileUp, Sparkles, UserPlus } from "lucide-react";
+import { ChevronDown, ClipboardPaste, Download, FileUp, Sparkles, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { employeeFieldGuidance } from "@/components/levytate-mvp/SetupContextHelp";
 import {
@@ -23,7 +23,7 @@ import { includesSearch, statusTone } from "@/components/levytate-mvp/module-uti
 import type { LevyTateRecommendationResult } from "@/lib/levytate/ai/types";
 import { getApprenticeshipStandard } from "@/lib/levytate/domain";
 import { deriveEmployeeOperationalSummary } from "@/lib/levytate/mvp/employee-operational-summary";
-import { parsePeopleCsv, preparePeopleImport, type PeopleImportResult } from "@/lib/levytate/mvp/people-import";
+import { parsePeopleSpreadsheetText, preparePeopleImport, type PeopleImportResult } from "@/lib/levytate/mvp/people-import";
 import { normalisePeopleRecord, validatePeopleChanges } from "@/lib/levytate/mvp/people-validation";
 import {
   employeeCurrentApplication,
@@ -58,6 +58,9 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
   const [error, setError] = useState("");
   const [peopleImport, setPeopleImport] = useState<{ fileName: string; result: PeopleImportResult; importId: string; employees: MvpEmployee[] } | null>(null);
   const [importComplete, setImportComplete] = useState(0);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [dropHover, setDropHover] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -183,19 +186,29 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
     setDraftRevision(meta?.mutationRevisions?.[`levytate_employees:${next.id}`] ?? 0);
   }
 
+  function preparePeopleText(content: string, fileName: string) {
+    setError("");
+    setImportComplete(0);
+    if (content.length > 2 * 1024 * 1024) { setError("Use a smaller file or table, no larger than 2 MB."); return; }
+    const result = parsePeopleSpreadsheetText(content);
+    let employees: MvpEmployee[] = [];
+    if (!result.issues.length) {
+      try { employees = preparePeopleImport(result, data.employees, data.roles, () => createMvpId("employee"), nowIso()); }
+      catch (failure) { result.issues.push({ sourceRow: 0, message: failure instanceof Error ? failure.message : "The import could not be validated." }); }
+    }
+    setPasteOpen(false);
+    setPeopleImport({ fileName, result, employees, importId: crypto.randomUUID() });
+  }
+
   async function choosePeopleFile(file?: File) {
     setError(""); setImportComplete(0);
     if (!file || saving) return;
-    if (!/\.csv$/i.test(file.name) || file.size > 2 * 1024 * 1024) { setError("Choose a CSV file no larger than 2MB."); return; }
-    try {
-      const result = parsePeopleCsv(await file.text());
-      let employees: MvpEmployee[] = [];
-      if (!result.issues.length) {
-        try { employees = preparePeopleImport(result, data.employees, data.roles, () => createMvpId("employee"), nowIso()); }
-        catch (failure) { result.issues.push({ sourceRow: 0, message: failure instanceof Error ? failure.message : "The file could not be validated." }); }
-      }
-      setPeopleImport({ fileName: file.name, result, employees, importId: crypto.randomUUID() });
-    } catch { setError("The file could not be read. No employees were imported."); }
+    if (!/\.(csv|tsv)$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
+      setError("Upload a CSV or TSV file up to 2 MB. For Excel (.xlsx), copy and paste the rows or export the sheet as CSV.");
+      return;
+    }
+    try { preparePeopleText(await file.text(), file.name); }
+    catch { setError("The file could not be read. No employees were imported."); }
   }
 
   async function importPeople() {
@@ -245,7 +258,35 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
           </div>
         }
       />
-      {canWriteEmployees ? <div className="mb-4 flex flex-wrap items-center gap-3"><label className="lt-button lt-secondary cursor-pointer"><FileUp size={15} />Import CSV<input type="file" accept=".csv,text/csv" disabled={saving} className="sr-only" onChange={(event) => { void choosePeopleFile(event.target.files?.[0]); event.target.value = ""; }} /></label><span className="text-xs text-lt-muted">Required: name, work email, job title, department. No invitations are sent.</span>{importComplete ? <span role="status" className="text-xs font-semibold text-lt-accent">{importComplete} employee{importComplete === 1 ? "" : "s"} imported.</span> : null}</div> : null}
+      {canWriteEmployees ? <section data-testid="people-import-entry" aria-label="Import employees from a spreadsheet"
+        onDragOver={event=>{event.preventDefault();if(!saving)setDropHover(true);}}
+        onDragLeave={event=>{event.preventDefault();setDropHover(false);}}
+        onDrop={event=>{event.preventDefault();setDropHover(false);void choosePeopleFile(event.dataTransfer.files?.[0]);}}
+        className={`mb-5 rounded-xl border p-5 sm:p-6 ${dropHover?"border-[#168777] bg-[#edf7f2]":"border-[#dce7e1] bg-[#f8fbf9]"}`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e5f1ea] text-[#13796c]"><FileUp size={20} aria-hidden="true"/></span>
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-lt-ink">Bring your team into LevyTate</h3>
+              <p className="mt-1 max-w-xl text-sm leading-6 text-lt-muted">Upload an employee list or paste cells from Excel or Google Sheets. Review every row before anything is added.</p>
+              <p className="mt-1 text-xs text-lt-muted">500 employees per batch · No invitations or enrolments are triggered</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="lt-button lt-primary cursor-pointer"><FileUp size={16} aria-hidden="true"/> Upload CSV / TSV
+              <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" disabled={saving} className="sr-only"
+                onChange={event=>{void choosePeopleFile(event.target.files?.[0]);event.target.value="";}}/>
+            </label>
+            <button type="button" disabled={saving} onClick={()=>{setError("");setPasteOpen(true);}} className="lt-button lt-secondary">
+              <ClipboardPaste size={16} aria-hidden="true"/> Paste from Excel
+            </button>
+            <a className="lt-button lt-secondary" href="/levytate/templates/employee-import-template.csv" download>
+              <Download size={16} aria-hidden="true"/> Template
+            </a>
+          </div>
+        </div>
+        {importComplete?<p role="status" className="mt-3 text-sm font-semibold text-lt-accent">{importComplete} employee{importComplete===1?"":"s"} imported successfully.</p>:null}
+      </section> : null}
       {error && !draft && !peopleImport ? <p role="alert" className="mb-4 text-sm font-semibold text-lt-risk">{error}</p> : null}
 
       <ListResultsBar count={visible.length} total={directoryTotal} singular="employee" plural="employees" filtered={filtered} onReset={clearFilters}/>
@@ -401,13 +442,47 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
         </MvpModal>
       ) : null}
 
+
+      {pasteOpen ? <MvpModal title="Paste employees from a spreadsheet" eyebrow="Excel · Google Sheets · Numbers"
+        description="Copy the heading row and employee rows from your sheet, then paste them here. No employee records will be saved until you review and confirm."
+        onClose={()=>{if(!saving)setPasteOpen(false);}} wide>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-lt-border bg-[#f8fbf9] p-4 text-sm leading-6 text-lt-secondary">
+            Include the columns <strong>name, work email, job title, department</strong>. You can also include employee number, site, manager email, platform role and status.
+            <a className="ml-2 font-semibold text-lt-accent underline underline-offset-2" href="/levytate/templates/employee-import-template.csv" download>Download a template</a>
+          </div>
+          <label htmlFor="people-import-paste" className="block text-sm font-semibold text-lt-ink">Paste your spreadsheet cells
+            <textarea id="people-import-paste" rows={10} value={pasteText} disabled={saving}
+              onChange={event=>setPasteText(event.target.value)}
+              placeholder={"name\twork email\tjob title\tdepartment\nExample Employee\texample@company.co.uk\tAnalyst\tData"}
+              className="lt-control mt-2 w-full rounded-xl p-4 font-mono text-xs leading-6" />
+          </label>
+          {error?<p role="alert" className="text-sm font-semibold text-lt-risk">{error}</p>:null}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={!pasteText.trim()||saving} onClick={()=>preparePeopleText(pasteText,"Pasted spreadsheet")} className="lt-button lt-primary">Review rows</button>
+            <button type="button" disabled={saving} onClick={()=>setPasteOpen(false)} className="lt-button lt-secondary">Cancel</button>
+          </div>
+        </div>
+      </MvpModal> : null}
+
       {peopleImport ? <MvpModal title="Review employee import" eyebrow={peopleImport.fileName} onClose={() => { if (!saving) setPeopleImport(null); }} wide>
         <div className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2"><DecisionFact label="Employees to import" value={String(peopleImport.employees.length)} /><DecisionFact label="Issues requiring correction" value={String(peopleImport.result.issues.length)} /></div>
-          <p className="text-sm text-lt-secondary">All rows are saved together or none are. Existing emails are not skipped or overwritten. Access must be prepared and invited separately.</p>
+          <p className="text-sm leading-6 text-lt-secondary">Nothing is saved until you confirm. Duplicate employees are blocked rather than overwritten, and invitations are managed separately.</p>
+          {peopleImport.result.rows.length ? <div className="overflow-x-auto rounded-xl border border-lt-border">
+            <table className="min-w-[680px] w-full text-left text-xs">
+              <caption className="border-b border-lt-border bg-[#f8faf9] px-4 py-2 text-left font-semibold text-lt-secondary">Preview · first {Math.min(peopleImport.result.rows.length,8)} of {peopleImport.result.rows.length} valid rows</caption>
+              <thead className="bg-[#f8faf9] text-lt-muted">
+                <tr><th className="px-3 py-2 font-semibold">Name</th><th className="px-3 py-2 font-semibold">Work email</th><th className="px-3 py-2 font-semibold">Job title</th><th className="px-3 py-2 font-semibold">Department</th><th className="px-3 py-2 font-semibold">Manager</th></tr>
+              </thead>
+              <tbody className="divide-y divide-lt-border">{peopleImport.result.rows.slice(0,8).map(row=><tr key={row.sourceRow}>
+                <td className="px-3 py-3 font-medium">{row.name}</td><td className="px-3 py-3">{row.email}</td><td className="px-3 py-3">{row.jobTitle}</td><td className="px-3 py-3">{row.department}</td><td className="px-3 py-3">{row.managerEmail||"—"}</td>
+              </tr>)}</tbody>
+            </table>
+          </div> : null}
           {peopleImport.result.issues.length ? <div role="alert" className="max-h-48 overflow-y-auto rounded-xl bg-[#fff8df] p-4 text-xs text-[#765b00]">{peopleImport.result.issues.slice(0, 30).map((issue) => <p key={`${issue.sourceRow}:${issue.message}`} className="py-1">{issue.sourceRow ? `Row ${issue.sourceRow}: ` : ""}{issue.message}</p>)}</div> : null}
           {error ? <p role="alert" className="text-sm font-semibold text-lt-risk">{error}</p> : null}
-          <div className="flex flex-wrap gap-3"><button type="button" disabled={saving || Boolean(sessionRecovery) || !peopleImport.employees.length || Boolean(peopleImport.result.issues.length)} onClick={() => void importPeople()} className="min-h-11 rounded-full bg-[#102c3d] px-5 text-sm font-semibold text-white disabled:opacity-40">{saving ? "Importing…" : "Import all employees"}</button><button type="button" disabled={saving} onClick={() => setPeopleImport(null)} className="min-h-11 rounded-full px-4 text-sm font-semibold text-lt-muted disabled:opacity-40">Cancel</button></div>
+          <div className="flex flex-wrap gap-3"><button type="button" disabled={saving || Boolean(sessionRecovery) || !peopleImport.employees.length || Boolean(peopleImport.result.issues.length)} onClick={() => void importPeople()} className="lt-button lt-primary disabled:opacity-40">{saving ? "Importing…" : `Import ${peopleImport.employees.length} employees`}</button><button type="button" disabled={saving} onClick={() => setPeopleImport(null)} className="min-h-11 rounded-full px-4 text-sm font-semibold text-lt-muted disabled:opacity-40">Cancel</button></div>
         </div>
       </MvpModal> : null}
 

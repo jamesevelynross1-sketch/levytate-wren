@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalisePeopleRecord, validatePeopleChanges } from "../lib/levytate/mvp/people-validation";
-import { parsePeopleCsv, preparePeopleImport } from "../lib/levytate/mvp/people-import";
+import { parsePeopleCsv, parsePeopleSpreadsheetText, peopleImportCsvTemplate, preparePeopleImport } from "../lib/levytate/mvp/people-import";
 import type { MvpEmployee } from "../lib/levytate/mvp/workspace";
 
 const now = "2026-10-29T15:00:00.000Z";
@@ -73,5 +73,33 @@ describe("CSV preparation is all-or-nothing", () => {
     const result = parsePeopleCsv(csv("Person,person@example.test,Analyst,Data,manager@example.test,Employee\nManager,manager@example.test,Lead,Data,,Line Manager", ",manager email,platform role"));
     let id = 0; const batch = preparePeopleImport(result, [], [], () => `id-${++id}`, now);
     expect(batch[0].managerId).toBe(batch[1].id); expect(batch[0].createdAt).toBe(now);
+  });
+});
+
+describe("Spreadsheet-friendly bulk employee onboarding", () => {
+  it("accepts copied Excel/Google Sheets cells separated by tabs", () => {
+    const pasted="Full Name\tEmail Address\tPosition\tTeam Name\tOffice\nAlex Sample\talex@fictional.test\tAnalyst\tData\tNorth";
+    const parsed=parsePeopleSpreadsheetText(pasted);
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.rows).toMatchObject([{name:"Alex Sample",email:"alex@fictional.test",jobTitle:"Analyst",department:"Data",site:"North"}]);
+  });
+  it("accepts conventional spreadsheet heading aliases without requiring manual column renaming", () => {
+    const parsed=parsePeopleSpreadsheetText("Staff Name,Business Email,Job Role,Business Unit,Payroll Number,Supervisor Email\nRiley Sample,riley@fictional.test,Technician,Operations,00127,manager@fictional.test");
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.rows[0]).toMatchObject({employeeNumber:"00127",managerEmail:"manager@fictional.test",department:"Operations"});
+  });
+  it("keeps the template free of real names or example staff", () => {
+    expect(peopleImportCsvTemplate).toContain("name,work email,job title,department,employee number");
+    expect(peopleImportCsvTemplate).not.toContain("@");
+    expect(peopleImportCsvTemplate.trim().split(/\r?\n/)).toHaveLength(1);
+  });
+  it("does not allow duplicate emails, malicious roles or uploads over 500 rows", () => {
+    const duplicate=parsePeopleSpreadsheetText("name\twork email\tjob title\tdepartment\nA\ta@fictional.test\tTech\tOps\nB\ta@fictional.test\tTech\tOps");
+    expect(duplicate.issues[0].message).toMatch(/Duplicate/);
+    const forged=parsePeopleSpreadsheetText("name,email,job title,department,platform role\nA,a@fictional.test,Tech,Ops,Platform Admin");
+    expect(forged.issues[0].message).toMatch(/Platform role/);
+    const many=parsePeopleSpreadsheetText("name,email,job title,department\n"+Array.from({length:501},(_,i)=>`Name ${i},emp${i}@fictional.test,Role,Team`).join("\n"));
+    expect(many.rows).toHaveLength(0);
+    expect(many.issues[0].message).toContain("500");
   });
 });
