@@ -21,5 +21,6 @@ export default async function ProviderCollaborationPage({searchParams}:{searchPa
   getProviderShowcaseWorkspace(session),getProviderHandoffWorkspace(session),
  ]);
  const {tab}=await searchParams;
- return <ProviderCollaborationWorkspace initialShowcase={showcase} initialHandoffs={handoffs} initialSection={tab==="handoffs"?"handoffs":tab==="resources"?"resources":"showcase"}/>;
+ const view=tab==="handoffs"?"handoffs":tab==="resources"?"resources":"showcase";
+ return <ProviderCollaborationWorkspace key={view} initialShowcase={showcase} initialHandoffs={handoffs} initialSection={view}/>;
 }

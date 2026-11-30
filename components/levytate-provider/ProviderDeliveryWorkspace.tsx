@@ -1,18 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, CheckCircle2, ClipboardList, RefreshCw } from "lucide-react";
-import { LevyTateLogo } from "@/components/levytate-demo/PlatformShell";
+import { ArrowRight, CheckCircle2, ClipboardList, FileText, RefreshCw, UsersRound } from "lucide-react";
+import { ProviderAppShell } from "@/components/levytate-provider/ProviderAppShell";
 import type { ProviderDeliverySubmission, ProviderDeliveryWorkspace as Workspace } from "@/lib/levytate/provider-delivery";
 
-export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailable,collaborationAvailable=false}:{
+export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailable=false}:{
   initialWorkspace:Workspace;opportunitiesAvailable:boolean;collaborationAvailable?:boolean;
 }){
   const [workspace,setWorkspace]=useState(initialWorkspace);
   const [employerId,setEmployerId]=useState(initialWorkspace.employers[0]?.id??"");
   const [kind,setKind]=useState<"learner_progress"|"programme_note">("learner_progress");
-  const [targetId,setTargetId]=useState("");
+  const [targetId,setTargetId]=useState(initialWorkspace.employers[0]?.learners[0]?.id??"");
   const [reportDate,setReportDate]=useState(()=>new Date().toISOString().slice(0,10));
   const [percentage,setPercentage]=useState("0");
   const [summary,setSummary]=useState("");
@@ -43,7 +42,7 @@ export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailab
       });
       const body=await response.json() as {message?:string};
       if(!response.ok)throw Error(body.message||"Your update could not be confirmed.");
-      setRetained(null);setTargetId("");setSummary("");setNextReviewDate("");setPercentage("0");
+      setRetained(null);setSummary("");setNextReviewDate("");setPercentage("0");
       setMessage("Update submitted for employer review. It has not changed the learner or programme record.");
       try { await refresh(); } catch { setError("Submission saved, but the list could not refresh. Reload to see the latest status."); }
     }catch(ex){
@@ -65,104 +64,155 @@ export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailab
     setRetained(null);setMessage("");setError("");
     setTargetId("");setSummary("");setNextReviewDate("");setPercentage("0");
   }
-  return <main className="lt-design min-h-screen bg-lt-canvas text-lt-ink">
-    <header className="lt-topbar">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
-        <LevyTateLogo className="[--levytate-logo-size:2.3rem]" />
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-          <Link href="/levytate/provider" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Overview</Link>
-          {opportunitiesAvailable?<span className="text-xs text-lt-muted">Requests available from provider overview</span>:null}
-          {collaborationAvailable?<Link href="/levytate/provider/collaboration" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Programmes & referrals</Link>:null}
-          <span className="rounded-full bg-[#eaf5f1] px-3 py-2 text-lt-accent">Delivery updates</span>
-          <form action="/api/levytate-provider/logout" method="post"><button type="submit" className="min-h-11 rounded-full border border-[#102c3d]/15 px-3 text-lt-secondary">Sign out</button></form>
-        </div>
-      </div>
-    </header>
-    <div className="mx-auto max-w-6xl space-y-7 px-5 py-8">
-      <header><p className="text-xs font-bold uppercase tracking-[0.14em] text-lt-accent">Provider workspace · {workspace.provider.name}</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Programme & learner updates</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-lt-muted">Share delivery evidence with employers who have granted access. Every update is attributed, time-stamped and reviewed by the employer. No compliance record changes automatically.</p>
-      </header>
-      <label className="block max-w-lg text-sm font-semibold" htmlFor="delivery-employer">Employer
-        <select id="delivery-employer" value={employerId} disabled={busy||Boolean(retained)}
-          onChange={event=>{setEmployerId(event.target.value);resetDraft()}}
-          className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 bg-white px-3 text-sm">
-          {workspace.employers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-      {employer?<div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <section className="rounded-2xl border border-[#102c3d]/10 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex items-center gap-2"><ClipboardList className="text-lt-accent" size={20}/><h2 className="text-xl font-semibold">Submit an update</h2></div>
-          <p className="mt-2 text-sm leading-6 text-lt-muted">Choose the employer-approved record and supply a concise, factual update.</p>
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            <fieldset disabled={busy||Boolean(retained)} className="grid gap-3 sm:grid-cols-2">
-              <legend className="mb-2 text-sm font-semibold">Update type</legend>
-              {([["learner_progress","Learner progress"],["programme_note","Programme delivery"]] as const).map(([value,label])=>
-                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#102c3d]/10 px-3 text-sm">
-                  <input type="radio" name="kind" checked={kind===value} onChange={()=>{setKind(value);setTargetId("");setError("")}}/>{label}
-                </label>)}
-            </fieldset>
-            <label htmlFor="delivery-target" className="block text-sm font-semibold">Record
-              <select id="delivery-target" value={targetId} disabled={busy||Boolean(retained)} required
-                onChange={event=>setTargetId(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 px-3 text-sm">
-                <option value="">Choose {kind==="learner_progress"?"an assigned learner":"a selected programme"}</option>
-                {options.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
-            {!options.length?<p className="text-xs text-[#ac4a4a]">No active {kind==="learner_progress"?"assigned learners":"selected programmes"} have been shared for this employer.</p>:null}
-            <label htmlFor="delivery-date" className="block text-sm font-semibold">Date of evidence
-              <input id="delivery-date" type="date" value={reportDate} required disabled={busy||Boolean(retained)}
-                onChange={event=>setReportDate(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 px-3 text-sm"/>
-            </label>
-            {kind==="learner_progress"?<div className="grid gap-4 sm:grid-cols-2">
-              <label htmlFor="delivery-progress" className="block text-sm font-semibold">Actual progress (%)
-                <input id="delivery-progress" type="number" min="0" max="100" step="1" value={percentage} required disabled={busy||Boolean(retained)}
-                  onChange={event=>setPercentage(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 px-3 text-sm"/>
+  return (
+    <ProviderAppShell
+      testId="provider-learner-workspace"
+      providerName={workspace.provider.name}
+      memberRole={workspace.provider.memberRole}
+      active="learners"
+      title="Learners"
+      description="Keep learners on track, with clear progress notes and employer-reviewed updates."
+      collaborationAvailable={collaborationAvailable}
+      actions={<button type="button" onClick={()=>void refresh().catch(()=>setError("Could not refresh learner updates."))} disabled={busy} className="lt-provider__secondary"><RefreshCw size={15}/> Refresh</button>}
+    >
+      {workspace.employers.length > 1 ? (
+        <label className="lt-provider__field mb-5 max-w-md">Employer
+          <select value={employerId} disabled={busy||Boolean(retained)} className="lt-provider__input"
+            onChange={event=>{setEmployerId(event.target.value);resetDraft()}}>
+            {workspace.employers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+      ) : employer ? <p className="mb-5 text-xs text-lt-muted">Connected employer <span className="ml-1 font-semibold text-lt-secondary">{employer.name}</span></p> : null}
+
+      {message ? <p role="status" className="lt-provider__note mb-4" data-kind="success"><CheckCircle2 className="mr-2 inline" size={16}/>{message}</p> : null}
+      {error ? <p role="alert" className="lt-provider__note mb-4" data-kind="error">{error}</p> : null}
+
+      {employer ? (
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+          <section className="lt-provider__card p-5 sm:p-6" aria-labelledby="provider-record-update">
+            <div className="flex items-center gap-2">
+              <ClipboardList size={19} className="text-lt-accent" aria-hidden="true" />
+              <h2 id="provider-record-update" className="text-base font-semibold">Record an update</h2>
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-lt-muted">Your evidence goes to the employer for review before it changes the learner record.</p>
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <fieldset disabled={busy||Boolean(retained)} className="flex flex-wrap gap-2">
+                <legend className="mb-2 text-xs font-semibold text-lt-secondary">Update type</legend>
+                {([["learner_progress","Learner progress"],["programme_note","Programme note"]] as const).map(([value,label])=>
+                  <label key={value} className={"inline-flex min-h-11 cursor-pointer items-center rounded-lg border px-4 text-xs font-semibold transition " +
+                    (kind===value ? "border-[#7db6a7] bg-[#eaf4ef] text-[#11665a]" : "border-lt-border bg-white text-lt-secondary hover:bg-[#f7faf8]")}>
+                    <input type="radio" className="sr-only" name="kind" checked={kind===value} disabled={busy||Boolean(retained)}
+                      onChange={()=>{setKind(value);setTargetId(value==="learner_progress" ? employer.learners[0]?.id??"" : employer.programmes[0]?.id??"");setError("");}}/>
+                    {label}
+                  </label>)}
+              </fieldset>
+
+              <label htmlFor="delivery-target" className="lt-provider__field">
+                {kind==="learner_progress" ? "Learner" : "Programme"}
+                <select id="delivery-target" value={targetId} disabled={busy||Boolean(retained)} required
+                  onChange={event=>setTargetId(event.target.value)} className="lt-provider__input">
+                  <option value="">Choose {kind==="learner_progress" ? "a learner" : "a programme"}</option>
+                  {options.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
               </label>
-              <label htmlFor="delivery-next-review" className="block text-sm font-semibold">Next review (optional)
-                <input id="delivery-next-review" type="date" min={reportDate} value={nextReviewDate} disabled={busy||Boolean(retained)}
-                  onChange={event=>setNextReviewDate(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 px-3 text-sm"/>
-              </label>
-            </div>:<label htmlFor="delivery-capacity" className="block text-sm font-semibold">Capacity outlook
-              <select id="delivery-capacity" value={capacityStatus} disabled={busy||Boolean(retained)}
-                onChange={event=>setCapacityStatus(event.target.value as typeof capacityStatus)} className="mt-2 block min-h-12 w-full rounded-xl border border-[#102c3d]/15 px-3 text-sm">
-                <option value="unknown">To confirm</option><option value="available">Available</option>
-                <option value="limited">Limited</option><option value="unavailable">Not currently available</option>
-              </select>
-            </label>}
-            <label htmlFor="delivery-summary" className="block text-sm font-semibold">{kind==="learner_progress"?"Progress evidence":"Programme delivery note"}
-              <textarea id="delivery-summary" value={summary} required maxLength={1200} rows={4} disabled={busy||Boolean(retained)}
-                onChange={event=>setSummary(event.target.value)} placeholder="What has changed, and what should the employer know?"
-                className="mt-2 block w-full rounded-xl border border-[#102c3d]/15 p-3 text-sm"/>
-            </label>
-            {message?<p role="status" className="flex gap-2 text-sm font-semibold text-lt-accent"><CheckCircle2 size={18}/>{message}</p>:null}
-            {error?<p role="alert" className="text-sm font-semibold text-[#a63348]">{error}</p>:null}
-            {retained?<div className="rounded-xl bg-[#fff6e8] p-4 text-sm">
-              <p>Submission status is uncertain. The original update has been retained unchanged to prevent duplicates.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={()=>void submit(retained)} className="min-h-11 rounded-full bg-[#102c3d] px-4 font-semibold text-white">Retry original update</button>
-                <button type="button" disabled={busy} onClick={()=>{void refresh().then(updated=>{
-                  const found=updated.employers.flatMap(item=>item.updates).some(item=>item.requestKey===retained.idempotencyKey);
-                  if(found){setRetained(null);setMessage("Original update found in the employer review queue.");}
-                  else setError("No matching receipt yet. Retry the original update; do not create a duplicate.");
-                }).catch(()=>setError("Unable to reconcile status; try again."))}} className="min-h-11 rounded-full border px-4">Check current status</button>
+              {!options.length && <p className="lt-provider__note" data-kind="error">No authorised {kind==="learner_progress"?"learners":"programmes"} are available for this employer.</p>}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label htmlFor="delivery-date" className="lt-provider__field">Date of evidence
+                  <input id="delivery-date" type="date" value={reportDate} required disabled={busy||Boolean(retained)}
+                    onChange={event=>setReportDate(event.target.value)} className="lt-provider__input"/>
+                </label>
+                {kind==="learner_progress" ? <label htmlFor="delivery-progress" className="lt-provider__field">Actual progress (%)
+                  <input id="delivery-progress" type="number" min="0" max="100" step="1" value={percentage} required disabled={busy||Boolean(retained)}
+                    onChange={event=>setPercentage(event.target.value)} className="lt-provider__input"/>
+                </label> : <label htmlFor="delivery-capacity" className="lt-provider__field">Capacity outlook
+                  <select id="delivery-capacity" value={capacityStatus} disabled={busy||Boolean(retained)}
+                    onChange={event=>setCapacityStatus(event.target.value as typeof capacityStatus)} className="lt-provider__input">
+                    <option value="unknown">To confirm</option><option value="available">Available</option>
+                    <option value="limited">Limited</option><option value="unavailable">Not available</option>
+                  </select>
+                </label>}
               </div>
-            </div>:<button type="submit" disabled={busy||!targetId||!summary.trim()} className="min-h-12 rounded-full bg-[#102c3d] px-6 text-sm font-semibold text-white disabled:opacity-40">{busy?"Submitting…":"Submit for employer review"}</button>}
-          </form>
-        </section>
-        <section className="rounded-2xl border border-[#102c3d]/10 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">Submission history</h2>
-            <button type="button" aria-label="Refresh submissions" onClick={()=>void refresh().catch(()=>setError("Could not refresh updates."))}
-              className="grid h-11 w-11 place-items-center rounded-xl border border-[#102c3d]/10"><RefreshCw size={17}/></button></div>
-          <p className="mt-2 text-sm text-lt-muted">Source: {employer.name}. Employer-approved learner progress reports become official learner progress entries; programme notes remain separate evidence.</p>
-          <div className="mt-5 space-y-3">{recent.length?recent.slice(0,30).map(item=><article key={item.id} className="rounded-xl border border-[#102c3d]/10 p-4">
-            <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-lt-muted">{item.kind==="learner_progress"?"Learner progress":"Programme delivery"} · {item.reportDate}</span>
-              <span className="rounded-full bg-[#f2f5f3] px-2 py-1 text-xs font-semibold capitalize">{item.status}</span></div>
-            <p className="mt-2 text-sm leading-6">{item.kind==="learner_progress"?"summary" in item.payload?item.payload.summary:"":"deliveryNote" in item.payload?item.payload.deliveryNote:""}</p>
-            <p className="mt-2 text-xs text-lt-muted">{item.promotedProgressId?"Included in official learner progress":item.status==="pending"?"Awaiting employer review":`Employer ${item.status}`}</p>
-          </article>):<p className="rounded-xl border border-dashed border-[#102c3d]/15 p-5 text-sm text-lt-muted">No delivery updates submitted yet.</p>}</div>
-        </section>
-      </div>:<p role="alert">No authorised employer is currently available.</p>}
-    </div>
-  </main>;
+              {kind==="learner_progress" && <label htmlFor="delivery-next-review" className="lt-provider__field">Next review (optional)
+                <input id="delivery-next-review" type="date" min={reportDate} value={nextReviewDate} disabled={busy||Boolean(retained)}
+                  onChange={event=>setNextReviewDate(event.target.value)} className="lt-provider__input"/>
+              </label>}
+
+              <label htmlFor="delivery-summary" className="lt-provider__field">
+                {kind==="learner_progress" ? "Progress evidence and next steps" : "Programme delivery note"}
+                <textarea id="delivery-summary" value={summary} required maxLength={1200} rows={4} disabled={busy||Boolean(retained)}
+                  onChange={event=>setSummary(event.target.value)}
+                  placeholder="What has changed, what has been achieved and what happens next?"
+                  className="lt-provider__input min-h-28 leading-6"/>
+              </label>
+
+              {retained ? <div className="lt-provider__note border border-[#ead9b4] bg-[#fff9ed]">
+                <p className="text-sm font-semibold">Submission not yet confirmed</p>
+                <p className="mt-1 text-xs leading-5">The original update has been retained with its reference to prevent duplicate entries.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={()=>void submit(retained)} className="lt-provider__primary">Retry the same update</button>
+                  <button type="button" disabled={busy} onClick={()=>{
+                    void refresh().then(updated=>{
+                      const found=updated.employers.flatMap(item=>item.updates).some(item=>item.requestKey===retained.idempotencyKey);
+                      if(found){setRetained(null);setMessage("The original update is in the employer review queue.");}
+                      else setError("No matching receipt yet. Retry the same update; do not create a duplicate.");
+                    }).catch(()=>setError("Unable to check the saved status. Try again."));
+                  }} className="lt-provider__secondary">Check status</button>
+                </div>
+              </div> : (
+                <button type="submit" disabled={busy||!targetId||!summary.trim()} className="lt-provider__primary">
+                  {busy ? "Sending update…" : "Submit for employer review"} <ArrowRight size={15}/>
+                </button>
+              )}
+            </form>
+          </section>
+
+          <div className="space-y-5">
+            <section className="lt-provider__card" aria-labelledby="provider-assigned-learners">
+              <div className="lt-provider__card-head">
+                <div className="flex items-center gap-2"><UsersRound size={18} className="text-lt-accent"/>
+                  <h2 id="provider-assigned-learners" className="text-base font-semibold">Assigned learners <span className="text-xs font-normal text-lt-muted">({employer.learners.length})</span></h2>
+                </div>
+              </div>
+              <div className="divide-y divide-lt-border">
+                {employer.learners.map(learner=>
+                  <button type="button" key={learner.id} disabled={busy||Boolean(retained)}
+                    onClick={()=>{setKind("learner_progress");setTargetId(learner.id);}}
+                    aria-pressed={kind==="learner_progress"&&targetId===learner.id}
+                    className={"flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-[#f5f9f7] " + (kind==="learner_progress"&&targetId===learner.id ? "bg-[#eff7f2]" : "")}>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">{learner.name}</p>
+                      <p className="mt-1 text-xs text-lt-muted">{learner.programmeName}</p>
+                    </div>
+                    <span className="lt-provider__status">{kind==="learner_progress"&&targetId===learner.id ? "Selected" : "Choose"}</span>
+                  </button>
+                )}
+                {!employer.learners.length && <p className="p-5 text-sm text-lt-muted">There are no enrolled learners assigned to your provider yet.</p>}
+              </div>
+            </section>
+
+            <section className="lt-provider__card" aria-labelledby="provider-submission-history">
+              <div className="lt-provider__card-head">
+                <div className="flex items-center gap-2"><FileText size={18} className="text-lt-accent"/><h2 id="provider-submission-history" className="text-base font-semibold">Recent submissions</h2></div>
+                <span className="text-xs text-lt-muted">{recent.length} total</span>
+              </div>
+              <div className="divide-y divide-lt-border">
+                {recent.length ? recent.slice(0,15).map(item=>
+                  <article key={item.id} className="px-5 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-lt-secondary">{item.kind==="learner_progress"?"Progress":"Programme note"} · {item.reportDate}</p>
+                      <span className="lt-provider__status">{item.status==="pending"?"Awaiting review":item.status==="accepted"?"Accepted":"Not accepted"}</span>
+                    </div>
+                    <p className="mt-2 line-clamp-3 text-sm leading-6">{item.kind==="learner_progress"&&"summary" in item.payload ? item.payload.summary : "deliveryNote" in item.payload ? item.payload.deliveryNote : ""}</p>
+                    <p className="mt-2 text-xs text-lt-muted">{item.promotedProgressId?"Included in official learner progress":item.status==="pending"?"Pending employer acknowledgement":"Employer "+item.status}</p>
+                  </article>
+                ) : <p className="p-5 text-sm text-lt-muted">Nothing submitted yet. An update will appear here after you send it.</p>}
+              </div>
+            </section>
+          </div>
+        </div>
+      ) : <p role="alert" className="lt-provider__note" data-kind="error">No authorised employer is currently available.</p>}
+    </ProviderAppShell>
+  );
 }

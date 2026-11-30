@@ -81,9 +81,9 @@ describe("provider collaboration: programme and marketing integrity",()=>{
     },
   }));
   expect(markup).toContain('data-testid="provider-collaboration-workspace"');
-  expect(markup).toContain("Programmes &amp; marketing");
-  expect(markup).toContain("Resource library");
-  expect(markup).toContain("Onboarding handoffs");
+  expect(markup).toContain("Your programmes");
+  expect(markup).toContain("Resources");
+  expect(markup).toContain("Applications");
   expect(markup).toContain("Add programme");
   expect(markup).toContain("employer");
   expect(markup).toContain("fictional");
