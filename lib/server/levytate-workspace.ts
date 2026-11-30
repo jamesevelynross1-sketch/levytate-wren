@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationCommandError, applyApplicationCommand } from "@/lib/server/levytate-application-commands";
+import { commitApplicationWithReviewSync } from "@/lib/levytate/mvp/application-postcommit-sync";
 import { importPeopleRecords, preparePeopleRecord } from "@/lib/server/levytate-people";
 import { applyAtomicWorkspaceCommand } from "@/lib/server/levytate-workspace-commands";
 import { throwCataloguePersistenceError } from "@/lib/server/levytate-catalogue-commands";
@@ -553,11 +554,27 @@ export async function applyWorkspaceMutationForSession(
     case "saveRole": await applyAtomicWorkspaceCommand(organisationId, context.user.id, mutation, buildRoleRow(mutation.role)); break;
     case "importEmployees": await importPeopleRecords(organisationId, context.user.id, mutation.importId, mutation.employees); break;
     case "saveApplication":
-      await persistApplicationCommand(context, mutation);
-      await synchroniseApplicationReviewOperationalActions(session, [mutation.application.id]); break;
-    case "updateApplicationStatus":
-      await persistApplicationCommand(context, mutation);
-      await synchroniseApplicationReviewOperationalActions(session, [mutation.id]); break;
+    case "updateApplicationStatus": {
+      const applicationId = mutation.type === "saveApplication" ? mutation.application.id : mutation.id;
+      // Once the application RPC commits, a separate derived Operations task
+      // must not make the request appear to have failed. In particular, the
+      // staging three-role demo has unbound fictional Employee identities:
+      // the database correctly disallows them from writing manager tasks.
+      await commitApplicationWithReviewSync(
+        {
+          authMode: session.authMode,
+          workspaceTemplate: context.organisation.workspace_template,
+          actorRole: context.user.role,
+          authSubject: context.user.auth_subject,
+        },
+        () => persistApplicationCommand(context, mutation),
+        () => synchroniseApplicationReviewOperationalActions(session, [applicationId]),
+        () => console.warn("LevyTate application manager-task projection deferred after durable command", {
+          operation: mutation.type, projection: "manager_review_action",
+        }),
+      );
+      break;
+    }
     case "saveOrganisationProvider": await applyAtomicWorkspaceCommand(organisationId, context.user.id, mutation, {provider_id:mutation.selection.providerId,status:mutation.selection.status}); break;
     case "saveOrganisationProgramme": await applyAtomicWorkspaceCommand(organisationId, context.user.id, mutation, {provider_id:mutation.selection.providerId,status:mutation.selection.status}); break;
     case "saveEnrolment":
