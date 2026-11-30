@@ -391,7 +391,7 @@
 .lt-provider__empty { border:1px dashed #d0ded6; border-radius:13px; padding:24px; background:#fafcfb; color:#607780; }
 @media (min-width:1024px) {
   .lt-provider__frame { grid-template-columns:244px minmax(0,1fr); }
-  .lt-provider__sidebar { display:flex; flex-direction:column; align-items:stretch; position:sticky; top:0; height:100vh; min-height:660px; background:#fff; border-right:1px solid #e3eae6; }
+  .lt-provider__sidebar { display:flex; flex-direction:column; align-items:stretch; position:sticky; top:0; height:100vh; min-height:0; overflow-y:auto; background:#fff; border-right:1px solid #e3eae6; }
   .lt-provider__brand { padding:29px 24px 27px; border-bottom:1px solid #edf1ef; }
   .lt-provider__navigation { display:flex; flex-direction:column; gap:3px; padding:22px 12px; }
   .lt-provider__nav-caption { margin:0 13px 10px; color:#8b9b9e; font-size:10px; font-weight:700; letter-spacing:.08em; }

@@ -89,7 +89,7 @@ describe("connected provider home: existing four-role staging demo", () => {
     }));
     expect(html).not.toContain("/levytate/provider/collaboration");
     expect(html).toContain("/levytate/provider/delivery");
-    expect(html).toContain("not been enabled");
+    expect(html).toContain("Applications become available once your provider is connected to an employer.");
   });
 
   it("retains server-side identity, employer scoping and the separate Requests experience", () => {
