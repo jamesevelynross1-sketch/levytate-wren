@@ -70,7 +70,8 @@ export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailab
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
         <LevyTateLogo className="[--levytate-logo-size:2.3rem]" />
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-          {opportunitiesAvailable?<Link href="/levytate/provider" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Opportunities</Link>:null}
+          <Link href="/levytate/provider" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Overview</Link>
+          {opportunitiesAvailable?<span className="text-xs text-lt-muted">Requests available from provider overview</span>:null}
           {collaborationAvailable?<Link href="/levytate/provider/collaboration" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Programmes & referrals</Link>:null}
           <span className="rounded-full bg-[#eaf5f1] px-3 py-2 text-lt-accent">Delivery updates</span>
           <form action="/api/levytate-provider/logout" method="post"><button type="submit" className="min-h-11 rounded-full border border-[#102c3d]/15 px-3 text-lt-secondary">Sign out</button></form>
