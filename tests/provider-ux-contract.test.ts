@@ -12,8 +12,7 @@ describe("provider workspace UX contract", () => {
       active:"applications",
       title:"Applications",
       description:"Review current applications.",
-      children:createElement("p",null,"Current referrals"),
-    }));
+    },createElement("p",null,"Current referrals")));
     expect(html).toContain("Provider main navigation");
     expect(html).toContain("Provider mobile navigation");
     expect(html).toContain("Overview");
@@ -36,8 +35,7 @@ describe("provider workspace UX contract", () => {
       title:"Learners",
       description:"Programme progress.",
       collaborationAvailable:false,
-      children:createElement("div",null,"Secure delivery workspace"),
-    }));
+    },createElement("div",null,"Secure delivery workspace")));
     expect(html).toContain('href="/levytate/provider/delivery"');
     expect(html).not.toContain('href="/levytate/provider/collaboration"');
     expect(html).not.toContain('href="/levytate/provider/collaboration?tab=handoffs"');
