@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { levytateProviderSessionCookie, readAuthorisedLevyTateProviderSession } from "@/lib/server/levytate-provider-auth";
 import { getProviderDeliveryWorkspace } from "@/lib/server/levytate-provider-delivery";
+import { providerCollaborationEnabled } from "@/lib/server/levytate-provider-collaboration";
 import { getProviderWorkspaceBootstrapForSession } from "@/lib/server/levytate-service-requests";
 import { isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
 import { ProviderDeliveryWorkspace } from "@/components/levytate-provider/ProviderDeliveryWorkspace";
@@ -22,5 +23,5 @@ export default async function ProviderDeliveryPage(){
   const workspace=await getProviderDeliveryWorkspace(session);
   if (!workspace) notFound();
   const opportunities=isRequestsEnvironmentEnabled() ? await getProviderWorkspaceBootstrapForSession(session) : null;
-  return <ProviderDeliveryWorkspace initialWorkspace={workspace} opportunitiesAvailable={Boolean(opportunities?.requestsEnabled)} />;
+  return <ProviderDeliveryWorkspace initialWorkspace={workspace} opportunitiesAvailable={Boolean(opportunities?.requestsEnabled)} collaborationAvailable={providerCollaborationEnabled()} />;
 }

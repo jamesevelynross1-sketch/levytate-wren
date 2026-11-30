@@ -1,5 +1,6 @@
 "use client";
 import { useCatalogueAction } from "@/components/levytate-mvp/useCatalogueAction";
+import { EmployerProviderDeliveryPanel } from "@/components/levytate-mvp/EmployerProviderDeliveryPanel";
 
 import {
   ArrowLeft,
@@ -124,7 +125,7 @@ function matchesSearch(index: string, term: string) {
   return index.includes(term);
 }
 
-export function EmployerProgrammeDirectory({ onRequest, initialView = "Programmes" }: { onRequest?: (context: { programmeId?: string; providerId?: string }) => void; initialView?: MarketplaceView }) {
+export function EmployerProgrammeDirectory({ onRequest, initialView = "Programmes", showDeliveryManagement = true }: { onRequest?: (context: { programmeId?: string; providerId?: string }) => void; initialView?: MarketplaceView; showDeliveryManagement?: boolean }) {
   const { data, meta, saveOrganisationProvider, saveOrganisationProgramme } = useMvpWorkspace();
   const { selectableStandards } = useLevyTateStandards();
   const [filters, setFilters] = useState<Filters>(emptyFilters);
@@ -348,6 +349,7 @@ export function EmployerProgrammeDirectory({ onRequest, initialView = "Programme
 
       {view === "Programmes" && visibleResults.length < results.length ? <button type="button" onClick={() => setVisibleCount((current) => Math.min(current + directoryPageSize, results.length))} className="mx-auto min-h-11 rounded-full border border-[#102c3d]/[0.10] bg-white px-5 text-sm font-semibold text-lt-ink hover:bg-[#edf7f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">Load more programmes</button> : null}
       {view === "Providers" && visibleProviderResults.length < providerResults.length ? <button type="button" onClick={() => setVisibleCount((current) => Math.min(current + directoryPageSize, providerResults.length))} className="mx-auto min-h-11 rounded-full border border-[#102c3d]/[0.10] bg-white px-5 text-sm font-semibold text-lt-ink hover:bg-[#edf7f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">Load more providers</button> : null}
+      {showDeliveryManagement ? <EmployerProviderDeliveryPanel /> : null}
 
     </div>
   );

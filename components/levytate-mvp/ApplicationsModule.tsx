@@ -370,6 +370,7 @@ function LineManagerApprovalsModule({ onOpenDirectReport, initialApplicationId, 
   ).length;
   const selectedApplication = selectedId ? queue.find((application) => application.id === selectedId) ?? null : null;
   const selectionFailed = Boolean(selectedId && !selectedApplication);
+  const selectedRecordElsewhere = selectedId ? data.applications.find((application) => application.id === selectedId && directReportIds.has(application.employeeId)) : null;
 
   return (
     <div className="grid min-w-0 gap-5">
@@ -381,8 +382,10 @@ function LineManagerApprovalsModule({ onOpenDirectReport, initialApplicationId, 
 
       <MvpPanel title="Approvals" eyebrow="Line manager review">
         {selectionFailed ? (
-          <div role="alert" className="mb-4 rounded-xl border border-[#bf4159]/[0.12] bg-[#fff4f5] px-4 py-3 text-sm leading-6 text-[#9d344b]">
-            This application could not be opened. Refresh the page and try again.
+          <div role={selectedRecordElsewhere ? "status" : "alert"}
+            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm leading-6 ${selectedRecordElsewhere ? "border-lt-border bg-[#f4f8f6] text-lt-secondary" : "border-[#bf4159]/[0.12] bg-[#fff4f5] text-[#9d344b]"}`}>
+            <p>{selectedRecordElsewhere ? "That application has already moved on. Its current status is " + selectedRecordElsewhere.status + ". Choose another application awaiting review." : "That application is not available in your current review queue. Refresh to check its latest status."}</p>
+            <button type="button" onClick={() => selectApplication(null)} className="min-h-10 rounded-lg border border-lt-border bg-white px-3 text-xs font-semibold text-lt-ink">Clear selection</button>
           </div>
         ) : null}
         {queue.length ? (

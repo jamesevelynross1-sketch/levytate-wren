@@ -93,11 +93,11 @@ export function EmployerSetupJourney({ progress, prioritiesPanel, onNavigate, on
           </> : null}
           {selected.key === "providers" ? <>
             <StepNote title="Choose your provider partners" copy="Browse the current LevyTate catalogue and add the training providers you work with. Source and verification details stay visible so you can make an informed choice."/>
-            <EmployerProgrammeDirectory key="setup-providers" initialView="Providers"/>
+            <EmployerProgrammeDirectory key="setup-providers" initialView="Providers" showDeliveryManagement={false}/>
           </> : null}
           {selected.key === "programmes" ? <>
             <StepNote title="Publish programmes employees can choose" copy="Select programmes from providers in the catalogue. A published programme counts towards readiness only when its provider is also active in your organisation."/>
-            <EmployerProgrammeDirectory key="setup-programmes" initialView="Programmes"/>
+            <EmployerProgrammeDirectory key="setup-programmes" initialView="Programmes" showDeliveryManagement={false}/>
           </> : null}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-lt-border pt-4">
             <button type="button" className="lt-button lt-secondary" onClick={() => onNavigate(selected.target)}>Open full {selected.target === "Settings" ? "workspace settings" : selected.target === "Employees" ? "People workspace" : "Marketplace"} <ArrowRight size={15} aria-hidden="true"/></button>

@@ -6,8 +6,8 @@ import { ArrowLeft, CheckCircle2, ClipboardList, RefreshCw } from "lucide-react"
 import { LevyTateLogo } from "@/components/levytate-demo/PlatformShell";
 import type { ProviderDeliverySubmission, ProviderDeliveryWorkspace as Workspace } from "@/lib/levytate/provider-delivery";
 
-export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailable}:{
-  initialWorkspace:Workspace;opportunitiesAvailable:boolean;
+export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailable,collaborationAvailable=false}:{
+  initialWorkspace:Workspace;opportunitiesAvailable:boolean;collaborationAvailable?:boolean;
 }){
   const [workspace,setWorkspace]=useState(initialWorkspace);
   const [employerId,setEmployerId]=useState(initialWorkspace.employers[0]?.id??"");
@@ -71,6 +71,7 @@ export function ProviderDeliveryWorkspace({initialWorkspace,opportunitiesAvailab
         <LevyTateLogo className="[--levytate-logo-size:2.3rem]" />
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
           {opportunitiesAvailable?<Link href="/levytate/provider" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Opportunities</Link>:null}
+          {collaborationAvailable?<Link href="/levytate/provider/collaboration" className="flex min-h-11 items-center gap-2 text-lt-accent"><ArrowLeft size={15}/> Programmes & referrals</Link>:null}
           <span className="rounded-full bg-[#eaf5f1] px-3 py-2 text-lt-accent">Delivery updates</span>
           <form action="/api/levytate-provider/logout" method="post"><button type="submit" className="min-h-11 rounded-full border border-[#102c3d]/15 px-3 text-lt-secondary">Sign out</button></form>
         </div>
