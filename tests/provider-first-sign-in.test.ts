@@ -32,7 +32,7 @@ describe("provider email identity first-sign-in boundary", () => {
     expect(auth).toContain("hasProviderWorkspaceAccess(memberships[0])");
     expect(auth).toContain("findProviderMembershipsBySubject(auth.user.id)");
     expect(auth).toContain("auth_binding_status: \"bound\"");
-    expect(auth).toContain("type === \"signup\"");
+    expect(auth).toContain('!["email", "magiclink"].includes(type)');
     expect(auth).toContain("isStagingProviderFirstSignIn(");
   });
 });
