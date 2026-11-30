@@ -15,7 +15,8 @@ type Props = {
 };
 
 const nav = [
-  { title: "Programmes & marketing", summary: "Create programme profiles, present delivery strengths and manage brochure or video links.", href: "/levytate/provider/collaboration", icon: BookOpenText },
+  { title: "Programmes & marketing", summary: "Create programme profiles, present delivery strengths and shape employer choices.", href: "/levytate/provider/collaboration", icon: BookOpenText },
+  { title: "Resource library", summary: "Keep brochures, course guides, case studies and video links organised by programme.", href: "/levytate/provider/collaboration?tab=resources", icon: FileText },
   { title: "Applications & onboarding", summary: "Acknowledge employer-approved applications or ask for the information needed to proceed.", href: "/levytate/provider/collaboration?tab=handoffs", icon: ClipboardCheck },
   { title: "Learners & progress", summary: "Record progress evidence, next reviews and programme notes for employer consideration.", href: "/levytate/provider/delivery", icon: GraduationCap },
 ] as const;
@@ -98,7 +99,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
               <p className="mt-1 text-sm text-lt-muted">Choose a task to continue the shared apprenticeship journey.</p>
             </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             {nav.filter((item) => collaborationAvailable || item.href === "/levytate/provider/delivery").map(({ title, summary, href, icon: Icon }) => (
               <Link href={href} key={href} className="group lt-panel flex min-w-0 flex-col p-5 transition hover:-translate-y-0.5 hover:border-[#72b6a5] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168b80]">
                 <div className="flex items-center justify-between">
