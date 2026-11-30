@@ -1,4 +1,5 @@
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
+import { isStagingProviderFirstSignIn } from "@/lib/levytate/provider-sign-in-policy";
 import { providerMembershipRoles, type ProviderMembershipRole } from "@/lib/levytate/requests/domain";
 import { checkCallbackAttemptLimit, recordInvalidCallback } from "@/lib/server/levytate-auth-rate-limit";
 import { authProviderRequest } from "@/lib/server/levytate-auth-provider-request";
@@ -87,7 +88,15 @@ export async function requestProviderSignIn(emailInput: string, redirectTo: stri
     method: "POST",
     body: JSON.stringify({
       email,
-      create_user: false,
+      // Only an explicitly authorised, still-pending provider on the isolated
+      // demo Preview may create an Auth identity on their first email sign-in.
+      create_user: isStagingProviderFirstSignIn({
+        vercelEnv: process.env.VERCEL_ENV,
+        branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
+        active: memberships[0].active,
+        authSubject: memberships[0].auth_subject,
+        bindingStatus: memberships[0].auth_binding_status,
+      }),
       gotrue_meta_security: { captcha_token: undefined },
     }),
   });
@@ -101,7 +110,9 @@ export async function completeLevyTateProviderMagicLinkCallback(request: Request
   if (!callbackLimit.allowed) throw new LevyTateProviderAuthError("invalid_link", "This sign-in link is invalid or has expired.", 429);
   const tokenHash = url.searchParams.get("token_hash") ?? "";
   const type = url.searchParams.get("type") ?? "email";
-  if (!tokenHash || !["email", "magiclink"].includes(type)) {
+  const allowStagingSignupCallback = process.env.VERCEL_ENV === "preview"
+    && readRuntimeEnv("VERCEL_GIT_COMMIT_REF") === "codex/levytate-free-staging-20261124";
+  if (!tokenHash || !["email", "magiclink", ...(allowStagingSignupCallback ? ["signup"] : [])].includes(type)) {
     await recordInvalidCallback(request);
     throw new LevyTateProviderAuthError("invalid_link", "This sign-in link is invalid or has expired.", 400);
   }
@@ -123,6 +134,13 @@ export async function completeLevyTateProviderMagicLinkCallback(request: Request
   const membership = memberships[0];
   normaliseProviderRole(membership.role);
   if (!membership.active) throw new LevyTateProviderAuthError("inactive", "This provider account is not active.");
+  if (type === "signup" && !isStagingProviderFirstSignIn({
+    vercelEnv: process.env.VERCEL_ENV,
+    branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
+    active: membership.active,
+    authSubject: membership.auth_subject,
+    bindingStatus: membership.auth_binding_status,
+  })) throw new LevyTateProviderAuthError("unauthorised", "This signup link is not authorised for provider access.");
   if (membership.auth_subject && membership.auth_subject !== auth.user.id) {
     throw new LevyTateProviderAuthError("conflict", "This email is not authorised for LevyTate Opportunities.");
   }
