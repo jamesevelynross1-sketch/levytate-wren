@@ -14,7 +14,7 @@ type Props = {
   active: ProviderArea;
   title: string;
   description: string;
-  children: ReactNode;
+  children?: ReactNode;
   actions?: ReactNode;
   collaborationAvailable?: boolean;
   testId?: string;
