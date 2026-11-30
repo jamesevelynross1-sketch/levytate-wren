@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowRight, BookOpenText, CheckCircle2, ClipboardCheck, Clock3, ExternalLink,
+  ArrowRight, BookOpenText, CheckCircle2, ClipboardCheck, Clock3,
   FileText, GraduationCap, LayoutDashboard, ShieldCheck, UsersRound,
 } from "lucide-react";
 import { LevyTateLogo } from "@/components/levytate-demo/PlatformShell";
