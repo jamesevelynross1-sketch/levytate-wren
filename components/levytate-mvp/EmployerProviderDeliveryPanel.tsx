@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Clock3, RefreshCw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMvpWorkspace } from "@/components/levytate-mvp/MvpWorkspaceStore";
 import { EmployerProviderShowcasePreview } from "@/components/levytate-mvp/EmployerProviderShowcasePreview";
 import { authenticatedClientFetch, type ClientIdentity } from "@/lib/levytate/client-session";
@@ -26,7 +26,7 @@ export function EmployerProviderDeliveryPanel() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const pending = useRef<ProviderAction|null>(null);
-  const expected:ClientIdentity|null = meta?.userEmail && meta?.organisationId ? {email:meta.userEmail,organisationId:meta.organisationId} : null;
+  const expected:ClientIdentity|null = useMemo(() => meta?.userEmail && meta?.organisationId ? {email:meta.userEmail,organisationId:meta.organisationId} : null,[meta?.userEmail,meta?.organisationId]);
   const allowed = meta?.userRole==="Employer Admin" || meta?.userRole==="Apprenticeship Lead";
 
   const refresh=useCallback(async()=>{
@@ -46,9 +46,9 @@ export function EmployerProviderDeliveryPanel() {
     }catch(cause){
       setError(cause instanceof Error?cause.message:"Could not load provider evidence.");
     }finally{setLoading(false);}
-  },[expected?.email,expected?.organisationId]);
+  },[expected]);
 
-  useEffect(()=>{if(allowed && expected)void refresh();},[allowed,refresh,expected?.email,expected?.organisationId]);
+  useEffect(()=>{if(allowed && expected)void refresh();},[allowed,refresh,expected]);
 
   async function act(action:ProviderAction){
     if(!expected||busy||pending.current)return;

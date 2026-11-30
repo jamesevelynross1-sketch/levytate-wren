@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, FileText, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { BookOpen, ClipboardCheck, ExternalLink, FileText, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { LevyTateLogo } from "@/components/levytate-demo/PlatformShell";
 import {
   providerHandoffActionSchema,providerHandoffDecisionLabel,providerShowcaseActionSchema,
@@ -156,7 +156,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs}
             <p className="mt-2 max-w-2xl text-sm leading-6 text-lt-muted">Describe who each apprenticeship is for, the skills and outcomes, delivery model, learner support and employer commitment. Add hosted brochures, videos, case studies and course guides.</p></div>
           {showcase.canEdit&&!editor?<button type="button" onClick={()=>createEditor()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#102c3d] px-4 text-sm font-semibold text-white"><Plus size={16}/>Add programme</button>:null}
         </div>
-        <p className="mt-3 text-xs leading-5 text-lt-muted">Provider-created information is not automatically verified or published into the employer's approved marketplace. Submission creates a reviewable proposal, keeping official standards and funding information controlled.</p>
+        <p className="mt-3 text-xs leading-5 text-lt-muted">Provider-created information is not automatically verified or published into the employer&apos;s approved marketplace. Submission creates a reviewable proposal, keeping official standards and funding information controlled.</p>
 
         {editor?<form onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();void save("submitted");}} className="mt-6 grid gap-5 border-t border-lt-border pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{editor.expectedRevision?"Edit provider programme":"New provider programme"}</h3>
@@ -238,7 +238,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs}
     </>:<>
       <section className="lt-panel p-5 sm:p-7">
         <div className="flex items-center gap-2"><ClipboardCheck size={21} className="text-lt-accent"/><h2 className="text-xl font-semibold">Employer-approved onboarding handoffs</h2></div>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-lt-muted">Acknowledge that your provider is ready to progress the employer-approved apprenticeship. You can request more information or decline with a reason. This does not enrol the learner, approve funding or replace the employer's compliance checks.</p>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-lt-muted">Acknowledge that your provider is ready to progress the employer-approved apprenticeship. You can request more information or decline with a reason. This does not enrol the learner, approve funding or replace the employer&apos;s compliance checks.</p>
         <div className="mt-5 grid gap-4">{handoffs.handoffs.map(item=><article key={item.organisationId+item.learnerRecordId} data-testid="provider-handoff-card" className="rounded-xl border border-lt-border bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="font-semibold">{item.learnerName}</h3><p className="mt-1 text-xs text-lt-muted">{item.employerName} · {item.programmeName}{item.expectedStartDate?" · planned start "+item.expectedStartDate:""}</p></div>

@@ -30,7 +30,6 @@ type LearnerRow={
 };
 type ApplicationRow={id:string;employee_id:string;status:string};
 type EmployeeRow={id:string;name:string};
-type OrganisationRow={id:string;name:string};
 
 const showcaseTable="levytate_provider_showcase_entries";
 const handoffTable="levytate_provider_handoff_responses";

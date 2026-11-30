@@ -28,7 +28,7 @@ export function EmployerProviderShowcasePreview({identity}:{identity:ClientIdent
      setWorkspace(body.workspace);
    }catch(cause){setError(cause instanceof Error?cause.message:"Could not load provider-submitted information.");}
    finally{setLoading(false);}
- },[identity.email,identity.organisationId]);
+ },[identity]);
  useEffect(()=>{void load();},[load]);
 
  if(!workspace&&!error)return null;
