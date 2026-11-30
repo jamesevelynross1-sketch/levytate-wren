@@ -30,11 +30,11 @@ const control="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-[#102c3d]/15 
 const split=(v:string)=>[...new Set(v.split(/\n|,/).map(x=>x.trim()).filter(Boolean))].slice(0,12);
 
 export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,initialSection="showcase"}:{
- initialShowcase:Showcase;initialHandoffs:HandoffWorkspace;initialSection?:"showcase"|"handoffs";
+ initialShowcase:Showcase;initialHandoffs:HandoffWorkspace;initialSection?:"showcase"|"handoffs"|"resources";
 }){
  const [showcase,setShowcase]=useState(initialShowcase);
  const [handoffs,setHandoffs]=useState(initialHandoffs);
- const [section,setSection]=useState<"showcase"|"handoffs">(initialSection);
+ const [section,setSection]=useState<"showcase"|"handoffs"|"resources">(initialSection);
  const [editor,setEditor]=useState<Editor|null>(null);
  const [linkDraft,setLinkDraft]=useState<MarketingLink>({label:"",url:"",type:"brochure"});
  const [handoffNotes,setHandoffNotes]=useState<Record<string,string>>({});
@@ -117,7 +117,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
   finally{setBusy(false);}
  }
 
- const counts={showcase:showcase.entries.length,handoffs:handoffs.handoffs.length};
+ const counts={showcase:showcase.entries.length,resources:showcase.entries.reduce((total,item)=>total+item.content.marketingLinks.length,0),handoffs:handoffs.handoffs.length};
  return <main data-testid="provider-collaboration-workspace" className="lt-design min-h-screen bg-lt-canvas text-lt-ink">
   <header className="lt-topbar">
     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
@@ -138,7 +138,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
       <div className="mt-5 flex flex-wrap items-center gap-2"><ShieldCheck size={16} className="text-[#b8e1d3]"/><span className="text-xs font-semibold text-white/75">{showcase.provider.memberRole} · Employer-reviewed evidence · Fictional demonstration</span></div>
     </div>
     <nav aria-label="Provider collaboration sections" className="flex flex-wrap gap-2">
-      {([["showcase","Programmes & marketing"],["handoffs","Onboarding handoffs"]] as const).map(([key,label])=>
+      {([["showcase","Programmes & marketing"],["resources","Resource library"],["handoffs","Onboarding handoffs"]] as const).map(([key,label])=>
         <button key={key} type="button" onClick={()=>{setSection(key);setEditor(null);setError("");setMessage("");}}
           aria-pressed={section===key}
           className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${section===key?"bg-[#102c3d] text-white":"border border-lt-border bg-white text-lt-secondary"}`}>
@@ -236,7 +236,34 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
           {!showcase.entries.length?<div className="rounded-xl border border-dashed border-lt-border p-6 text-sm text-lt-muted">No provider-managed programmes have been submitted yet. Add one to show delivery value, employer outcomes and materials.</div>:null}
         </div>}
       </section>
-    </>:<>
+    </>:section==="resources"?<section className="lt-panel p-5 sm:p-7" aria-labelledby="provider-resource-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="provider-resource-heading" className="text-xl font-semibold">Resource library</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-lt-muted">One place for your programme brochures, guides, case studies, videos and presentations. Resources remain attached to the programme they support, so employers can make an informed choice.</p>
+        </div>
+        {showcase.canEdit?<button type="button" onClick={()=>{setSection("showcase");createEditor();}} className="min-h-11 rounded-xl bg-[#102c3d] px-4 text-xs font-semibold text-white">Add a programme</button>:null}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-lt-muted">For this protected demo, add HTTPS links to resources hosted by your provider. Secure direct uploads require a private storage and moderation release before they can be offered.</p>
+      <div className="mt-6 grid gap-3 md:grid-cols-2">
+        {showcase.entries.flatMap(entry=>entry.content.marketingLinks.map((resource,index)=>({entry,resource,index}))).map(({entry,resource,index})=>
+          <article key={entry.id+"-"+index} className="flex min-w-0 flex-col justify-between rounded-xl border border-lt-border bg-white p-5">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-lt-accent"><FileText size={16}/>{resource.type.replaceAll("_"," ")}</span>
+                <span className="rounded-full bg-[#f1f4f5] px-2.5 py-1 text-[11px] font-semibold text-lt-secondary">{entry.status==="submitted"?"Submitted for review":"Draft"}</span>
+              </div>
+              <h3 className="mt-3 break-words text-base font-semibold">{resource.label}</h3>
+              <p className="mt-1 break-words text-xs leading-5 text-lt-muted">{entry.content.title} · {entry.content.standardId}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <a href={resource.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-lt-accent">Open resource <ExternalLink size={14}/></a>
+              {showcase.canEdit?<button type="button" onClick={()=>{setSection("showcase");edit(entry);}} className="min-h-10 text-xs font-semibold text-lt-secondary">Manage programme</button>:null}
+            </div>
+          </article>)}
+        {!counts.resources?<p className="rounded-xl border border-dashed border-lt-border p-5 text-sm leading-6 text-lt-muted md:col-span-2">No resources have been added yet. Open a programme and link its brochure, case study, video or course guide to make it available for review.</p>:null}
+      </div>
+    </section>:<>
       <section className="lt-panel p-5 sm:p-7">
         <div className="flex items-center gap-2"><ClipboardCheck size={21} className="text-lt-accent"/><h2 className="text-xl font-semibold">Employer-approved onboarding handoffs</h2></div>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-lt-muted">Acknowledge that your provider is ready to progress the employer-approved apprenticeship. You can request more information or decline with a reason. This does not enrol the learner, approve funding or replace the employer&apos;s compliance checks.</p>
