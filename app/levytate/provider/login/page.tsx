@@ -31,7 +31,7 @@ export default async function LevyTateProviderLoginPage({
   );
 
   if (session) {
-    if (isProviderDeliveryEnvironmentEnabled() && await getProviderDeliveryWorkspace(session)) redirect("/levytate/provider/delivery");
+    if (isProviderDeliveryEnvironmentEnabled() && await getProviderDeliveryWorkspace(session)) redirect("/levytate/provider");
     const workspace = isRequestsEnvironmentEnabled() ? await getProviderWorkspaceBootstrapForSession(session) : null;
     if (workspace?.requestsEnabled) redirect("/levytate/provider");
   }
