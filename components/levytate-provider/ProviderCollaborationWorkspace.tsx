@@ -29,12 +29,12 @@ const textArea="mt-1.5 w-full min-w-0 rounded-xl border border-[#102c3d]/15 bg-w
 const control="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-[#102c3d]/15 bg-white px-3 text-sm text-lt-ink outline-none focus:border-[#159b8f] focus:ring-2 focus:ring-[#159b8f]/15";
 const split=(v:string)=>[...new Set(v.split(/\n|,/).map(x=>x.trim()).filter(Boolean))].slice(0,12);
 
-export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs}:{
- initialShowcase:Showcase;initialHandoffs:HandoffWorkspace;
+export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,initialSection="showcase"}:{
+ initialShowcase:Showcase;initialHandoffs:HandoffWorkspace;initialSection?:"showcase"|"handoffs";
 }){
  const [showcase,setShowcase]=useState(initialShowcase);
  const [handoffs,setHandoffs]=useState(initialHandoffs);
- const [section,setSection]=useState<"showcase"|"handoffs">("showcase");
+ const [section,setSection]=useState<"showcase"|"handoffs">(initialSection);
  const [editor,setEditor]=useState<Editor|null>(null);
  const [linkDraft,setLinkDraft]=useState<MarketingLink>({label:"",url:"",type:"brochure"});
  const [handoffNotes,setHandoffNotes]=useState<Record<string,string>>({});
@@ -123,6 +123,7 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs}
     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
       <LevyTateLogo className="[--levytate-logo-size:2.35rem]"/>
       <div className="flex flex-wrap items-center gap-2">
+        <Link href="/levytate/provider" className="min-h-10 rounded-full px-4 py-2 text-xs font-semibold text-lt-secondary hover:bg-white">Overview</Link>
         <Link href="/levytate/provider/delivery" className="min-h-10 rounded-full px-4 py-2 text-xs font-semibold text-lt-secondary hover:bg-white">Delivery updates</Link>
         <span className="rounded-full bg-[#eaf5f1] px-3 py-2 text-xs font-semibold text-lt-accent">Programmes &amp; referrals</span>
         <form action="/api/levytate-provider/logout" method="post"><button type="submit" className="min-h-10 rounded-full border border-lt-border px-3 text-xs font-semibold">Sign out</button></form>
