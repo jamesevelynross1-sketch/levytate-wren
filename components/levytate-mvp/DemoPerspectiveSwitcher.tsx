@@ -131,6 +131,14 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
           );
         })}
       </div>
+      <div className="mx-2 mt-3 rounded-xl border border-[#102c3d]/10 bg-white px-3 py-3">
+        <p className="text-xs font-semibold text-[#102c3d]">Training provider perspective</p>
+        <p className="mt-1 text-[11px] leading-5 text-[#102c3d]/65">The provider uses a separate, verified sign-in. Open it in another tab to keep this employer demonstration intact.</p>
+        <a href="/levytate/provider/login" target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-[#159b8f]/25 bg-[#eaf5f1] px-3 text-xs font-semibold text-[#0b6f63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">
+          Open provider sign-in
+        </a>
+      </div>
       <div className="mx-2 mt-3 rounded-xl bg-[#f4f8f5] px-3 py-2 text-[11px] leading-5 text-[#102c3d]/70" role="status" aria-live="polite">
         {state.requiresReauthentication
           ? <p>Role switching has expired. Your saved demonstration records are retained. Save any open changes, then sign in again.</p>
