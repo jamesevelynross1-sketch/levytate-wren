@@ -12,7 +12,7 @@ export const metadata:Metadata={
 };
 export const dynamic="force-dynamic";
 export const revalidate=0;
-export default async function ProviderCollaborationPage(){
+export default async function ProviderCollaborationPage({searchParams}:{searchParams:Promise<{tab?:string}>}){
  if(!providerCollaborationEnabled())notFound();
  const store=await cookies();
  const session=await readAuthorisedLevyTateProviderSession(store.get(levytateProviderSessionCookie)?.value);
@@ -20,5 +20,6 @@ export default async function ProviderCollaborationPage(){
  const [showcase,handoffs]=await Promise.all([
   getProviderShowcaseWorkspace(session),getProviderHandoffWorkspace(session),
  ]);
- return <ProviderCollaborationWorkspace initialShowcase={showcase} initialHandoffs={handoffs}/>;
+ const {tab}=await searchParams;
+ return <ProviderCollaborationWorkspace initialShowcase={showcase} initialHandoffs={handoffs} initialSection={tab==="handoffs"?"handoffs":"showcase"}/>;
 }
