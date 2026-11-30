@@ -78,6 +78,7 @@ describe("connected provider home: existing four-role staging demo", () => {
     expect(html).toContain("Reports awaiting review");
     expect(html).toContain("Evidenced progress from workplace reviews");
     expect(html).toContain("/levytate/provider/collaboration?tab=handoffs");
+    expect(html).toContain("/levytate/provider/collaboration?tab=resources");
     expect(html).toContain("/levytate/provider/delivery");
     expect(html).toContain("not yet an enrolment or levy commitment");
   });
