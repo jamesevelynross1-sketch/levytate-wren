@@ -3,6 +3,7 @@ import { isStagingProviderFirstSignIn } from "@/lib/levytate/provider-sign-in-po
 import { providerMembershipRoles, type ProviderMembershipRole } from "@/lib/levytate/requests/domain";
 import { checkCallbackAttemptLimit, recordInvalidCallback } from "@/lib/server/levytate-auth-rate-limit";
 import { authProviderRequest } from "@/lib/server/levytate-auth-provider-request";
+import { ensurePendingProviderAuthIdentity } from "@/lib/server/levytate-provider-first-sign-in";
 import { isRequestsEnabledForOrganisation, isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
 import { isProviderDeliveryEnvironmentEnabled, providerHasDeliveryAccess } from "@/lib/server/levytate-provider-delivery";
 import {
@@ -84,19 +85,27 @@ export async function requestProviderSignIn(emailInput: string, redirectTo: stri
   if (memberships.length !== 1 || !memberships[0].active || !providerMembershipRoles.includes(memberships[0].role as ProviderMembershipRole)) return false;
   if (!(await hasProviderWorkspaceAccess(memberships[0]))) return false;
 
+  // Signup is intentionally disabled in the isolated staging Auth project.
+  // Prepare a genuine GoTrue identity via the server-side Admin API only for
+  // an existing authorised, still-unbound provider membership. The email OTP
+  // must still be verified before any provider session is issued.
+  if (isStagingProviderFirstSignIn({
+    vercelEnv: process.env.VERCEL_ENV,
+    branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
+    active: memberships[0].active,
+    authSubject: memberships[0].auth_subject,
+    bindingStatus: memberships[0].auth_binding_status,
+  })) {
+    await ensurePendingProviderAuthIdentity(email);
+  }
+
   const response = await providerAuthFetch(`otp?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: "POST",
     body: JSON.stringify({
       email,
-      // Only an explicitly authorised, still-pending provider on the isolated
-      // demo Preview may create an Auth identity on their first email sign-in.
-      create_user: isStagingProviderFirstSignIn({
-        vercelEnv: process.env.VERCEL_ENV,
-        branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
-        active: memberships[0].active,
-        authSubject: memberships[0].auth_subject,
-        bindingStatus: memberships[0].auth_binding_status,
-      }),
+      // No public signups. GoTrue user creation above is permitted only for
+      // a pre-approved pending provider and requires an emailed OTP to bind.
+      create_user: false,
       gotrue_meta_security: { captcha_token: undefined },
     }),
   });
@@ -110,9 +119,7 @@ export async function completeLevyTateProviderMagicLinkCallback(request: Request
   if (!callbackLimit.allowed) throw new LevyTateProviderAuthError("invalid_link", "This sign-in link is invalid or has expired.", 429);
   const tokenHash = url.searchParams.get("token_hash") ?? "";
   const type = url.searchParams.get("type") ?? "email";
-  const allowStagingSignupCallback = process.env.VERCEL_ENV === "preview"
-    && readRuntimeEnv("VERCEL_GIT_COMMIT_REF") === "codex/levytate-free-staging-20261124";
-  if (!tokenHash || !["email", "magiclink", ...(allowStagingSignupCallback ? ["signup"] : [])].includes(type)) {
+  if (!tokenHash || !["email", "magiclink"].includes(type)) {
     await recordInvalidCallback(request);
     throw new LevyTateProviderAuthError("invalid_link", "This sign-in link is invalid or has expired.", 400);
   }
@@ -134,13 +141,6 @@ export async function completeLevyTateProviderMagicLinkCallback(request: Request
   const membership = memberships[0];
   normaliseProviderRole(membership.role);
   if (!membership.active) throw new LevyTateProviderAuthError("inactive", "This provider account is not active.");
-  if (type === "signup" && !isStagingProviderFirstSignIn({
-    vercelEnv: process.env.VERCEL_ENV,
-    branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
-    active: membership.active,
-    authSubject: membership.auth_subject,
-    bindingStatus: membership.auth_binding_status,
-  })) throw new LevyTateProviderAuthError("unauthorised", "This signup link is not authorised for provider access.");
   if (membership.auth_subject && membership.auth_subject !== auth.user.id) {
     throw new LevyTateProviderAuthError("conflict", "This email is not authorised for LevyTate Opportunities.");
   }
