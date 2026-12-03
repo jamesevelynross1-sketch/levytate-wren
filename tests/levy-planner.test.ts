@@ -40,7 +40,7 @@ describe("England levy planner policy and arithmetic",()=>{
     const result=forecastLevy(plan);
     expect(result.rows.find(row=>row.month==="2027-08")?.expired).toBe(0);
     expect(result.rows.find(row=>row.month==="2027-09")?.expired).toBe(100000);
-    expect(result.rows.find(row=>row.month==="2027-11")?.expired).toBe(100000);
+    expect(result.rows.find(row=>row.month==="2027-11")?.expired).toBe(200000); // Pre-Aug 24m bucket and Nov 2026 12m bucket expire together
     result.rows.forEach(row=>expect(row.closing).toBe(row.opening+row.receipts-row.levyUsed-row.expired));
   });
   it("applies 25% or zero to eligible shortfalls, never the full price",()=>{
