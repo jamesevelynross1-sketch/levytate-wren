@@ -28,7 +28,7 @@ The employer setup return panel renders once in the shell; its navigation regres
 
 ### Regression checks
 
-`scripts/release-premium-visual-browser.mjs` adds geometry checks for employee-editor fields, finance quick inputs, finance metrics and planned-cohort fields. The field check selects the outer control wrapper before nested native controls, so composite searchable/tag controls are measured correctly. It compares controls within the same visual row rather than assuming all form labels occupy one line.
+`scripts/release-premium-visual-browser.mjs` adds geometry checks for employee-editor fields, finance quick inputs, finance metrics and planned-cohort fields. The field check selects the outer control wrapper before nested native controls, so composite searchable/tag controls are measured correctly. It compares controls within the same visual row rather than assuming all form labels occupy one line. Closed disclosure descendants are excluded from visible geometry measurements; the People editor is then explicitly expanded and checked again at each width. Numeric diagnostics and a failure screenshot distinguish field alignment issues from document overflow without logging field values.
 
 The provider browser acceptance harness has also been aligned with the established interface: authenticate to Overview, follow Record progress to Learners, then use the Programme note option. The former direct-delivery redirect and old heading expectations predated this visual pass. The revised harness retains the existing authentication, tenant isolation, submission, employer review and revocation assertions.
 

@@ -49,8 +49,21 @@ async function matrix({page,app,path,output,name,check,widths=[390,640,768,1280,
 // must not move one input away from the other controls on the same visual row.
 async function fieldGeometry(scope){
   return scope.evaluate(root=>{
-    let rows=0,controls=0;
-    const failures=[];
+    let rows=0,controls=0,hiddenControls=0;
+    const failures=[],diagnostics=[];
+    const isRenderedControl=control=>{
+      if(!control.getClientRects().length||control.closest('[hidden]'))return false;
+      const style=getComputedStyle(control);
+      if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')return false;
+      // Closed details may retain nonzero descendant layout boxes. Only its
+      // direct summary is painted; aria-hidden alone is not a visual filter.
+      for(let ancestor=control.parentElement;ancestor;ancestor=ancestor.parentElement){
+        if(ancestor.localName!=='details'||ancestor.open)continue;
+        const summary=Array.from(ancestor.children).find(child=>child.localName==='summary');
+        if(!summary?.contains(control))return false;
+      }
+      return true;
+    };
     for(const grid of root.querySelectorAll('.lt-form-grid')){
       const groups=new Map();
       for(const field of grid.querySelectorAll(':scope > .lt-form-field')){
@@ -58,16 +71,20 @@ async function fieldGeometry(scope){
         // control. The native input inside is deliberately smaller/inset.
         const control=field.querySelector(':scope > .lt-field-control')
           ?? field.querySelector(':scope > input:not([type="checkbox"]):not([type="hidden"]),:scope > select,:scope > textarea,:scope > button');
-        if(!control||!control.getClientRects().length)continue;
+        if(!control)continue;
+        if(!isRenderedControl(control)){hiddenControls++;continue;}
         const box=field.getBoundingClientRect(),rect=control.getBoundingClientRect();
         if(!box.width||!rect.width)continue;
         const key=Math.round(box.top),row=groups.get(key)??[];
         row.push(rect.top);groups.set(key,row);controls++;
-        if(rect.left<box.left-1||rect.right>box.right+1)failures.push('control outside field');
+        if(rect.left<box.left-1||rect.right>box.right+1){
+          failures.push('control outside field');
+          diagnostics.push({kind:'bounds',control:control.tagName,closedDisclosure:Boolean(control.closest('details:not([open])')),field:{left:box.left,right:box.right,top:box.top,width:box.width},surface:{left:rect.left,right:rect.right,top:rect.top,width:rect.width}});
+        }
       }
-      for(const row of groups.values())if(row.length>1){rows++;if(Math.max(...row)-Math.min(...row)>1)failures.push('unaligned controls');}
+      for(const row of groups.values())if(row.length>1){rows++;if(Math.max(...row)-Math.min(...row)>1){failures.push('unaligned controls');diagnostics.push({kind:'alignment',tops:row});}}
     }
-    return {rows,controls,failures};
+    return {rows,controls,hiddenControls,failures,diagnostics};
   });
 }
 export async function captureBlankLogin({app,page,manifest,check}){
@@ -242,12 +259,30 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     const dialog=page.getByRole("dialog",{name:"Add employee",exact:true});
     await dialog.waitFor();
     await dialog.getByLabel("Employee name",{exact:true}).fill("Fictional unsaved visual check");
+    let collapsedControls=0;
     for(const width of [320,390,768,1280]){
       const size=await layout(page,width,850);
       const fields=await fieldGeometry(dialog);
-      check("Visual People editor: bounded aligned controls at "+width+"px",size.fit&&fields.controls>0&&fields.failures.length===0);
+      collapsedControls=fields.controls;
+      console.log('VISUAL People editor geometry '+JSON.stringify({state:'collapsed',width,...size,...fields}));
+      const aligned=size.fit&&fields.controls>0&&fields.failures.length===0;
+      if(!aligned)await capture(page,app,"/levytate/app",output,"employee-editor-collapsed-failure-"+width,false);
+      check("Visual People editor: bounded aligned controls at "+width+"px",aligned);
     }
+    const additional=dialog.getByText("Additional record details",{exact:true});
+    await additional.click();
+    await dialog.getByLabel("Employee number",{exact:true}).waitFor({state:"visible"});
+    for(const width of [320,390,768,1280]){
+      const size=await layout(page,width,850);
+      const fields=await fieldGeometry(dialog);
+      console.log('VISUAL People editor geometry '+JSON.stringify({state:'expanded',width,...size,...fields}));
+      const aligned=size.fit&&fields.controls>collapsedControls&&fields.failures.length===0;
+      if(!aligned)await capture(page,app,"/levytate/app",output,"employee-editor-expanded-failure-"+width,false);
+      check("Visual People editor additional details: bounded aligned controls at "+width+"px",aligned);
+    }
+    await additional.click();
     await layout(page,390,850);
+    await dialog.getByRole("heading",{name:"Add employee",exact:true}).scrollIntoViewIfNeeded();
     await capture(page,app,"/levytate/app",output,"employer-add-employee-390");
     await page.keyboard.press("Escape");
     await dialog.waitFor({state:"hidden"});
