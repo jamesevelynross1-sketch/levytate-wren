@@ -187,7 +187,7 @@ function OrganisationSetupForm() {
   </div>;
 
   return <form onSubmit={submit} className="grid gap-4" data-testid="employer-organisation-form">
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className="lt-form-grid grid min-w-0 gap-4 sm:grid-cols-2">
       <SetupField label="Employer name" required value={draft.employerName} onChange={(value) => change("employerName",value)} help={workspaceFieldGuidance.employerName}/>
       <SetupField label="Primary contact" required value={draft.primaryContact} onChange={(value) => change("primaryContact",value)} help={workspaceFieldGuidance.primaryContact}/>
       <SetupField label="Work contact email" type="email" required value={draft.contactEmail} onChange={(value) => change("contactEmail",value)} help={workspaceFieldGuidance.contactEmail}/>
@@ -204,14 +204,14 @@ function OrganisationSetupForm() {
 
 function SetupField({ label, value, onChange, type = "text", required = false, hint, help }: { label: string; value: string; onChange: (value: string) => void; type?: "text" | "email"; required?: boolean; hint?: string; help?: string }) {
   const inputId = useId();
-  return <div className="lt-label grid min-w-0 gap-1.5">
-    <div className="flex min-w-0 items-center gap-1">
+  return <div className="lt-form-field lt-label grid min-w-0 gap-1.5">
+    <div className="lt-field-label flex min-w-0 items-start gap-1">
       <label htmlFor={inputId}>{label}</label>
       {help ? <SetupContextHelp label={label} description={help}/> : null}
     </div>
     <input id={inputId} type={type} required={required} value={value} onChange={(event) => onChange(event.target.value)}
       aria-describedby={hint ? inputId + "-hint" : undefined}
       className="lt-control h-11 min-w-0 px-3 text-sm font-medium outline-none" maxLength={type === "email" ? 254 : 400}/>
-    {hint ? <p id={inputId + "-hint"} className="text-xs font-normal leading-5 text-lt-muted">{hint}</p> : null}
+    {hint ? <p id={inputId + "-hint"} className="lt-field-hint text-xs font-normal leading-5 text-lt-muted">{hint}</p> : null}
   </div>;
 }

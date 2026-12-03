@@ -251,7 +251,7 @@ function ProviderSidebar({
   onSectionChange: (section: WorkspaceSection) => void;
 }) {
   return (
-    <aside className="lt-sidebar hidden px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+    <aside className="lt-sidebar hidden min-w-0 overflow-y-auto px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
       <LevyTateLogo className="px-2 [--levytate-logo-size:2.55rem]" />
       <div className="mt-5 rounded-xl border border-[#102c3d]/[0.07] bg-[#f7faf8] px-4 py-3">
         <p className="truncate text-sm font-semibold">{providerName}</p>
@@ -260,7 +260,7 @@ function ProviderSidebar({
         </p>
       </div>
 
-      <nav aria-label="Provider workspace" className="mt-6 flex-1">
+      <nav aria-label="Provider workspace" className="mt-6 min-h-0 flex-1 overflow-y-auto">
         <p className="px-2 text-xs font-semibold uppercase tracking-[0.15em] text-lt-muted">
           Opportunities
         </p>
@@ -317,7 +317,7 @@ function NavButton({
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-[#159b8f]/15 ${
+      className={`flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-[#159b8f]/15 ${
         active
           ? "bg-[#eaf5f1] text-lt-ink shadow-[inset_3px_0_0_#159b8f]"
           : "text-lt-muted hover:bg-[#f7faf8] hover:text-lt-ink"
@@ -325,7 +325,7 @@ function NavButton({
     >
       <span>{label}</span>
       {typeof count === "number" ? (
-        <span className="grid min-w-6 place-items-center rounded-full bg-white px-1.5 py-1 text-xs text-lt-muted ring-1 ring-[#102c3d]/[0.07]">
+        <span className="grid min-w-6 shrink-0 place-items-center rounded-full bg-white px-1.5 py-1 text-xs text-lt-muted ring-1 ring-[#102c3d]/[0.07]">
           {count}
         </span>
       ) : null}
@@ -336,11 +336,11 @@ function NavButton({
 function ProviderTopBar({ providerName, memberRole, deliveryAvailable }: { providerName: string; memberRole: string; deliveryAvailable: boolean }) {
   return (
     <header className="lt-topbar sticky top-0 z-30 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
-      <div className="mx-auto flex min-h-11 max-w-[1320px] items-center justify-between gap-4">
+      <div className="mx-auto grid min-h-11 min-w-0 max-w-[1320px] gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3 lg:hidden">
           <LevyTateLogo className="[--levytate-logo-size:2.1rem]" />
-          <span className="h-7 w-px bg-[#102c3d]/10" />
-          <p className="truncate text-xs font-semibold">{providerName}</p>
+          <span className="h-7 w-px shrink-0 bg-[#102c3d]/10" />
+          <div className="min-w-0"><p className="truncate text-xs font-semibold" title={providerName}>{providerName}</p><p className="mt-0.5 text-xs text-lt-muted">{memberRole}</p></div>
         </div>
         <div className="hidden lg:block">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-lt-accent">
@@ -348,12 +348,12 @@ function ProviderTopBar({ providerName, memberRole, deliveryAvailable }: { provi
           </p>
           <p className="mt-0.5 text-sm font-semibold">Employer opportunities</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {deliveryAvailable ? <Link href="/levytate/provider/delivery" className="rounded-full bg-[#eaf5f1] px-3 py-2 text-xs font-semibold text-lt-accent">Delivery updates</Link> : null}
-          <span className="rounded-full bg-[#f4f7f5] px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-lt-muted">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {deliveryAvailable ? <Link href="/levytate/provider/delivery" className="inline-flex min-h-11 items-center rounded-full bg-[#eaf5f1] px-3 py-2 text-xs font-semibold text-lt-accent">Delivery updates</Link> : null}
+          <span className="hidden min-h-11 items-center rounded-full bg-[#f4f7f5] px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-lt-muted lg:inline-flex">
             {memberRole}
           </span>
-          <form action="/api/levytate-provider/logout" method="post" className="lg:hidden">
+          <form action="/api/levytate-provider/logout" method="post" className="ml-auto lg:hidden">
             <button type="submit" aria-label="Sign out of provider workspace" title="Sign out" className="grid h-11 w-11 place-items-center rounded-full bg-[#f4f7f5] text-lt-muted transition hover:bg-[#edf4f0] hover:text-lt-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/15">
               <LogOut size={17} aria-hidden="true" />
               <span className="sr-only">Sign out</span>
@@ -470,7 +470,7 @@ function OpportunityCard({ opportunity, onSelect }: { opportunity: ProviderOppor
         <button
           type="button"
           onClick={() => onSelect(opportunity.id)}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#102c3d] px-5 text-xs font-semibold text-white transition hover:bg-[#17394d] focus:outline-none focus:ring-4 focus:ring-[#159b8f]/20"
+          className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#102c3d] px-5 text-xs font-semibold text-white transition hover:bg-[#17394d] focus:outline-none focus:ring-4 focus:ring-[#159b8f]/20"
         >
           View opportunity <ChevronRight size={15} aria-hidden="true" />
         </button>
@@ -481,7 +481,7 @@ function OpportunityCard({ opportunity, onSelect }: { opportunity: ProviderOppor
 
 function CardFact({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="font-semibold uppercase tracking-[0.1em] text-lt-muted">{label}</dt>
       <dd className="mt-1 leading-5 text-lt-muted">{value}</dd>
     </div>
@@ -835,8 +835,8 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
       ) : null}
 
       <form onSubmit={submitResponse} className="mt-5 grid gap-4">
-        <label className="grid gap-1.5 text-xs font-semibold text-lt-muted">
-          Proposed programme
+        <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+          <span className="lt-field-label">Proposed programme</span>
           <select
             required
             disabled={!editable}
@@ -873,7 +873,7 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
           />
         ))}
 
-        <fieldset disabled={!editable} className="rounded-xl border border-[#102c3d]/[0.08] bg-[#f8fbfa] p-3">
+        <fieldset disabled={!editable} className="min-w-0 rounded-xl border border-[#102c3d]/[0.08] bg-[#f8fbfa] p-3">
           <legend className="px-1 text-xs font-semibold text-lt-muted">Delivery approach</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {["Online", "Blended", "Face-to-face", "Flexible"].map((model) => (
@@ -887,23 +887,23 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
                       ? [...draft.deliveryModels, model]
                       : draft.deliveryModels.filter((value) => value !== model),
                   )}
-                  className="h-4 w-4 accent-[#087c73]"
+                  className="h-4 w-4 shrink-0 accent-[#087c73]"
                 />
                 {model}
               </label>
             ))}
           </div>
-          <label className="mt-3 grid gap-1.5 text-xs font-semibold text-lt-muted">
-            Concise delivery notes
-            <textarea rows={2} maxLength={900} value={draft.deliveryNotes} onChange={(event) => setField("deliveryNotes", event.target.value)} className="resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm font-medium leading-6 outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
+          <label className="lt-form-field mt-3 grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+            <span className="lt-field-label">Concise delivery notes</span>
+            <textarea rows={2} maxLength={900} value={draft.deliveryNotes} onChange={(event) => setField("deliveryNotes", event.target.value)} className="min-w-0 resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm font-medium leading-6 outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
           </label>
         </fieldset>
 
-        <fieldset disabled={!editable} className="rounded-xl border border-[#102c3d]/[0.08] bg-[#f8fbfa] p-3">
+        <fieldset disabled={!editable} className="min-w-0 rounded-xl border border-[#102c3d]/[0.08] bg-[#f8fbfa] p-3">
           <legend className="px-1 text-xs font-semibold text-lt-muted">Learner / cohort capacity</legend>
-          <label className="mt-1 grid gap-1.5 text-xs font-semibold text-lt-muted">
-            Capacity position
-            <select value={draft.capacityKind} onChange={(event) => setField("capacityKind", event.target.value as ResponseDraft["capacityKind"])} className="h-11 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm">
+          <label className="lt-form-field mt-1 grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+            <span className="lt-field-label">Capacity position</span>
+            <select value={draft.capacityKind} onChange={(event) => setField("capacityKind", event.target.value as ResponseDraft["capacityKind"])} className="h-11 w-full min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm">
               <option value="can_accommodate">Can accommodate requested cohort</option>
               <option value="minimum_required">Minimum cohort required</option>
               <option value="maximum_places">Maximum available places</option>
@@ -911,14 +911,14 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
             </select>
           </label>
           {draft.capacityKind === "minimum_required" || draft.capacityKind === "maximum_places" ? (
-            <label className="mt-3 grid gap-1.5 text-xs font-semibold text-lt-muted">
-              Number of learners
-              <input type="number" min="1" step="1" required value={draft.capacityValue} onChange={(event) => setField("capacityValue", event.target.value)} className="h-11 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm" />
+            <label className="lt-form-field mt-3 grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+              <span className="lt-field-label">Number of learners</span>
+              <input type="number" min="1" step="1" required value={draft.capacityValue} onChange={(event) => setField("capacityValue", event.target.value)} className="h-11 w-full min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm" />
             </label>
           ) : null}
-          <label className="mt-3 grid gap-1.5 text-xs font-semibold text-lt-muted">
-            Capacity notes
-            <textarea rows={2} maxLength={900} value={draft.capacityNotes} onChange={(event) => setField("capacityNotes", event.target.value)} className="resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm font-medium leading-6 outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
+          <label className="lt-form-field mt-3 grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+            <span className="lt-field-label">Capacity notes</span>
+            <textarea rows={2} maxLength={900} value={draft.capacityNotes} onChange={(event) => setField("capacityNotes", event.target.value)} className="min-w-0 resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm font-medium leading-6 outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
           </label>
         </fieldset>
 
@@ -948,7 +948,7 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
             </button>
             <button
               disabled={busyAction !== null || !confirmed}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#102c3d] px-4 text-xs font-semibold text-white focus:outline-none focus:ring-4 focus:ring-[#159b8f]/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#102c3d] px-4 text-xs font-semibold text-white focus:outline-none focus:ring-4 focus:ring-[#159b8f]/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={14} aria-hidden="true" />
               {busyAction === "submit" ? "Submitting" : submitted ? "Submit revision" : "Submit response"}
@@ -969,15 +969,15 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
           </button>
           {showDecline ? (
             <form onSubmit={declineOpportunity} className="mt-3 grid gap-3 rounded-xl bg-[#fff7f8] p-4">
-              <label className="grid gap-1.5 text-xs font-semibold text-lt-muted">
-                Reason
-                <select value={declineReason} onChange={(event) => setDeclineReason(event.target.value as (typeof declineReasons)[number]["value"])} className="h-11 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm">
+              <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+                <span className="lt-field-label">Reason</span>
+                <select value={declineReason} onChange={(event) => setDeclineReason(event.target.value as (typeof declineReasons)[number]["value"])} className="h-11 w-full min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm">
                   {declineReasons.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
                 </select>
               </label>
-              <label className="grid gap-1.5 text-xs font-semibold text-lt-muted">
-                Optional note
-                <textarea rows={2} maxLength={600} value={declineNote} onChange={(event) => setDeclineNote(event.target.value)} className="resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm" />
+              <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+                <span className="lt-field-label">Optional note</span>
+                <textarea rows={2} maxLength={600} value={declineNote} onChange={(event) => setDeclineNote(event.target.value)} className="min-w-0 resize-y rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 py-2.5 text-sm" />
               </label>
               <button disabled={busyAction !== null} className="min-h-11 rounded-full bg-[#ad344e] px-4 text-xs font-semibold text-white disabled:opacity-60">
                 {busyAction === "decline" ? "Recording decline" : "Confirm decline"}
@@ -992,8 +992,8 @@ function ResponsePanel({ opportunity, onUpdate }: { opportunity: ProviderOpportu
 
 function ResponseField({ label, value, onChange, disabled, required = false }: { label: string; value: string; onChange: (value: string) => void; disabled: boolean; required?: boolean }) {
   return (
-    <label className="grid gap-1.5 text-xs font-semibold text-lt-muted">
-      {label}{required ? <span className="sr-only"> (required)</span> : null}
+    <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+      <span className="lt-field-label">{label}{required ? <span className="sr-only"> (required)</span> : null}</span>
       <textarea
         required={required}
         disabled={disabled}
@@ -1042,9 +1042,9 @@ function ActivityPanel({ activity }: { activity: ProviderWorkspaceData["activity
 
 function IconFact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <span className="mt-0.5 text-lt-accent" aria-hidden="true">{icon}</span>
-      <div>
+    <div className="flex min-w-0 items-start gap-2.5">
+      <span className="mt-0.5 shrink-0 text-lt-accent" aria-hidden="true">{icon}</span>
+      <div className="min-w-0 break-words">
         <p className="text-xs font-semibold uppercase tracking-[0.1em] text-lt-muted">{label}</p>
         <p className="mt-1 text-xs font-semibold leading-5 text-lt-muted">{value}</p>
       </div>
@@ -1060,7 +1060,7 @@ function StatusPill({ status }: { status: string }) {
       ? "bg-[#e9f7f2] text-lt-accent"
       : "bg-[#eef4f8] text-[#315e78]";
 
-  return <span className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${tone}`}>{titleCase(status)}</span>;
+  return <span className={`inline-flex max-w-full rounded-lg px-2.5 py-1 text-xs font-semibold ${tone}`}>{titleCase(status)}</span>;
 }
 
 function ResponseMessage({ error, message }: { error: string; message: string }) {

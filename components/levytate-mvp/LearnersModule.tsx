@@ -2,7 +2,7 @@
 
 import { ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, Plus, Search, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { EmptyState, ListResultsBar, FilteredEmptyState, MvpLoadingState, FormField, FormGrid, FormSection, FormSelect, FormTagInput, FormTextArea, MvpModal, MvpPanel, StatusBadge, TableAction, TableBody, TableHead, TableShell } from "@/components/levytate-mvp/MvpUi";
+import { EmptyState, ListResultsBar, FilteredEmptyState, MvpLoadingState, FormCheckbox, FormField, FormGrid, FormSection, FormSelect, FormTagInput, FormTextArea, MvpModal, MvpPanel, StatusBadge, TableAction, TableBody, TableHead, TableShell } from "@/components/levytate-mvp/MvpUi";
 import { OperationalMetricRail, ProgressTrack, StageTracker } from "@/components/levytate-mvp/OperationalVisuals";
 import { ClientMutationRecovery } from "@/components/levytate-mvp/ClientMutationRecovery";
 import { useLearnerCommand } from "@/components/levytate-mvp/useLearnerCommand";
@@ -243,20 +243,24 @@ export function LearnersModule({ initialLearnerRecordId = "", initialAction = "o
 
       <MvpPanel title="Learners" eyebrow="Lifecycle operations">
         {mayMutatePreEnrolment ? <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#102c3d]/[0.07] pb-4"><p className="text-xs leading-5 text-lt-muted">Start pre-enrolment from a final-approved application. Historical learner import is not enabled.</p><button type="button" onClick={() => setOnboarding(true)} className="lt-button lt-primary"><Plus size={15} />Start pre-enrolment</button></div> : null}
-        <div className="mb-4 grid gap-3 xl:grid-cols-[minmax(260px,1fr)_minmax(0,1.4fr)]">
-          <label className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 focus-within:border-[#159b8f] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#159b8f]/[0.10]">
-            <Search size={16} strokeWidth={1.8} className="shrink-0 text-lt-muted" aria-hidden="true" />
-            <input aria-label="Search learners" value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-lt-ink outline-none placeholder:text-lt-muted" placeholder="Search learner, role, programme, provider, site" />
+        <div className="lt-form-grid mb-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(0,1fr))_auto]">
+          <label className="lt-form-field lt-label grid min-w-0 gap-1.5 sm:col-span-2 xl:col-span-1">
+            <span className="lt-field-label">Search learners</span>
+            <span className="lt-field-control lt-control flex h-11 min-w-0 items-center gap-2 px-3">
+              <Search size={16} strokeWidth={1.8} className="shrink-0 text-lt-muted" aria-hidden="true" />
+              <input aria-label="Search learners" value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-lt-ink outline-none placeholder:text-lt-muted" placeholder="Search learner, role, programme, provider, site" />
+            </span>
           </label>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <CompactSelect label="Status" value={statusFilter} options={filters.statuses} onChange={setStatusFilter} />
-            <CompactSelect label="Progress" value={progressFilter} options={progressOptions} onChange={(value) => setProgressFilter(value as LearnerProgressPosition | typeof allOption)} />
-            <CompactSelect label="Sort" value={sortMode} options={["Operational priority", "Learner name", "Lifecycle status"]} onChange={(value) => setSortMode(value as SortMode)} />
+          <CompactSelect label="Status" value={statusFilter} options={filters.statuses} onChange={setStatusFilter} />
+          <CompactSelect label="Progress" value={progressFilter} options={progressOptions} onChange={(value) => setProgressFilter(value as LearnerProgressPosition | typeof allOption)} />
+          <CompactSelect label="Sort" value={sortMode} options={["Operational priority", "Learner name", "Lifecycle status"]} onChange={(value) => setSortMode(value as SortMode)} />
+          <div className="lt-form-field grid min-w-0 gap-1.5">
+            <span className="lt-field-label" aria-hidden="true" />
             <button type="button" onClick={() => setMoreFilters((current) => !current)} aria-expanded={moreFilters} className="lt-button lt-secondary">{moreFilters ? "Fewer filters" : "More filters"}</button>
           </div>
         </div>
 
-        {moreFilters ? <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5"><CompactSelect label="Route" value={routeFilter} options={filters.routes} onChange={setRouteFilter} /><CompactSelect label="Programme" value={programmeFilter} options={filters.programmes} onChange={setProgrammeFilter} /><CompactSelect label="Provider" value={providerFilter} options={filters.providers} onChange={setProviderFilter} /><CompactSelect label="Site" value={siteFilter} options={filters.sites} onChange={setSiteFilter} /><CompactSelect label="Department" value={departmentFilter} options={filters.departments} onChange={setDepartmentFilter} /></div> : null}
+        {moreFilters ? <div className="lt-form-grid mb-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-5"><CompactSelect label="Route" value={routeFilter} options={filters.routes} onChange={setRouteFilter} /><CompactSelect label="Programme" value={programmeFilter} options={filters.programmes} onChange={setProgrammeFilter} /><CompactSelect label="Provider" value={providerFilter} options={filters.providers} onChange={setProviderFilter} /><CompactSelect label="Site" value={siteFilter} options={filters.sites} onChange={setSiteFilter} /><CompactSelect label="Department" value={departmentFilter} options={filters.departments} onChange={setDepartmentFilter} /></div> : null}
 
         <label className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#f8fbfa] px-3 py-2 text-xs font-semibold text-lt-muted ring-1 ring-[#102c3d]/[0.07]">
           <input type="checkbox" checked={attentionOnly} onChange={(event) => setAttentionOnly(event.target.checked)} className="h-4 w-4 accent-[#159b8f]" />
@@ -819,7 +823,7 @@ function AssessmentReadinessWorkflow({ detail, onClose, onSaved }: { detail: Lea
           <div className="grid gap-3 lg:grid-cols-2">
             {assessmentConfirmationTypes.map((type) => {
               const confirmation = form.confirmations[type];
-              return <div key={type} className="rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4"><p className="mb-3 text-sm font-semibold text-lt-ink">{assessmentConfirmationTypeLabels[type]}</p><div className="grid gap-3 sm:grid-cols-2"><FormSelect label="Status" value={confirmation.status} onChange={(value) => updateConfirmation(type, "status", value as AssessmentConfirmationStatus)} options={Object.entries(assessmentConfirmationStatusLabels).map(([value, label]) => ({ value, label }))} /><FormField label="Confirmation date" type="date" value={confirmation.confirmedDate} onChange={(value) => updateConfirmation(type, "confirmedDate", value)} /><FormField label="Confirmed by" value={confirmation.confirmedBy} onChange={(value) => updateConfirmation(type, "confirmedBy", value)} /><FormField label="Recorded on behalf of" value={confirmation.recordedOnBehalfOf} onChange={(value) => updateConfirmation(type, "recordedOnBehalfOf", value)} /><FormField label="Evidence reference" value={confirmation.evidenceReference} onChange={(value) => updateConfirmation(type, "evidenceReference", value)} /><FormTextArea label="Note or reason" value={confirmation.note} onChange={(value) => updateConfirmation(type, "note", value)} rows={2} /></div></div>;
+              return <div key={type} className="rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4"><p className="mb-3 text-sm font-semibold text-lt-ink">{assessmentConfirmationTypeLabels[type]}</p><div className="lt-form-grid grid min-w-0 gap-3 sm:grid-cols-2"><FormSelect label="Status" value={confirmation.status} onChange={(value) => updateConfirmation(type, "status", value as AssessmentConfirmationStatus)} options={Object.entries(assessmentConfirmationStatusLabels).map(([value, label]) => ({ value, label }))} /><FormField label="Confirmation date" type="date" value={confirmation.confirmedDate} onChange={(value) => updateConfirmation(type, "confirmedDate", value)} /><FormField label="Confirmed by" value={confirmation.confirmedBy} onChange={(value) => updateConfirmation(type, "confirmedBy", value)} /><FormField label="Recorded on behalf of" value={confirmation.recordedOnBehalfOf} onChange={(value) => updateConfirmation(type, "recordedOnBehalfOf", value)} /><FormField label="Evidence reference" value={confirmation.evidenceReference} onChange={(value) => updateConfirmation(type, "evidenceReference", value)} /><FormTextArea label="Note or reason" value={confirmation.note} onChange={(value) => updateConfirmation(type, "note", value)} rows={2} /></div></div>;
             })}
           </div>
         </FormSection>
@@ -1123,7 +1127,7 @@ function ActiveBreakBanner({ detail }: { detail: LearnerRecordDetail }) {
 }
 
 function NotificationFields({ label, checked, date, onChecked, onDate }: { label: string; checked: boolean; date: string; onChecked: (value: boolean) => void; onDate: (value: string) => void }) { return <div className="rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-3"><BreakCheckbox label={label} checked={checked} onChange={onChecked} />{checked ? <div className="mt-3"><FormField label="Notification date" type="date" value={date} onChange={onDate} required /></div> : null}</div>; }
-function BreakCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) { return <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[#102c3d]/[0.08] bg-white px-3 text-sm font-semibold text-lt-secondary"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4 accent-[#159b8f]" />{label}</label>; }
+function BreakCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) { return <FormCheckbox label={label} checked={checked} onChange={onChange} />; }
 function FormActions({ error, saving, submit, onCancel, danger = false }: { error: string; saving: boolean; submit: string; onCancel: () => void; danger?: boolean }) { return <div>{error ? <p className="mb-4 rounded-xl bg-[#fff0f2] px-4 py-3 text-sm font-semibold text-lt-risk">{error}</p> : null}<div className="flex flex-wrap justify-end gap-2 border-t border-[#102c3d]/[0.07] pt-4"><button type="button" onClick={onCancel} className="h-10 rounded-full bg-white px-4 text-xs font-semibold text-lt-muted ring-1 ring-[#102c3d]/[0.1]">Back</button><button disabled={saving} className={`h-10 rounded-full px-5 text-xs font-semibold text-white disabled:opacity-55 ${danger ? "bg-[#b13b51]" : "bg-[#102c3d]"}`}>{saving ? "Saving" : submit}</button></div></div>; }
 
 type PreEnrolmentForm = {
@@ -1276,7 +1280,7 @@ function PreEnrolmentWorkflow({ detail, onCancel, onSaved, onEnrolled }: { detai
                 { value: "existing_employee_upskill", label: "Existing employee - upskill" },
                 { value: "recruited_as_apprentice", label: "Recruited as an apprentice" },
               ]} />
-              <InfoBlock label="Current route" value={detail.employmentRouteLabel} helper="Saved on the learner record" />
+              <InfoBlock field label="Current route" value={detail.employmentRouteLabel} helper="Saved on the learner record" />
             </FormGrid>
           </FormSection>
 
@@ -1343,10 +1347,7 @@ function PreEnrolmentWorkflow({ detail, onCancel, onSaved, onEnrolled }: { detai
 
           <FormSection title="Guides">
             <FormGrid>
-              <label className="flex h-11 items-center gap-2 rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 text-sm font-semibold text-lt-secondary">
-                <input type="checkbox" checked={form.guidesSent} onChange={(event) => update("guidesSent", event.target.checked)} className="h-4 w-4 accent-[#159b8f]" />
-                Guides sent
-              </label>
+              <FormCheckbox label="Guides sent" checked={form.guidesSent} onChange={(value) => update("guidesSent", value)} />
               <FormField label="Guides sent date" type="date" value={form.guidesSentDate} onChange={(value) => update("guidesSentDate", value)} />
               <FormField label="Guide version" value={form.guidesVersion} onChange={(value) => update("guidesVersion", value)} />
               <FormField label="Recipient summary" value={form.guidesRecipientSummary} onChange={(value) => update("guidesRecipientSummary", value)} placeholder="Learner and line manager" />
@@ -1402,8 +1403,8 @@ function createEnrolmentRequestId() { return `enrol-${globalThis.crypto.randomUU
 
 function CompactSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
   return (
-    <label className="lt-label grid gap-1">
-      {label}
+    <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+      <span className="lt-field-label">{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)} className="lt-control h-11 min-w-0 px-3 text-sm outline-none">
         {options.map((option) => <option key={option}>{option}</option>)}
       </select>
@@ -1477,7 +1478,8 @@ function RecordSection({ title, eyebrow, children }: { title: string; eyebrow: s
   );
 }
 
-function InfoBlock({ label, value, helper }: { label: string; value: string; helper?: string }) {
+function InfoBlock({ label, value, helper, field = false }: { label: string; value: string; helper?: string; field?: boolean }) {
+  if (field) return <div className="lt-form-field lt-label grid min-w-0 gap-1.5"><p className="lt-field-label">{label}</p><p className="lt-field-control min-h-11 rounded-lg border border-lt-border bg-lt-soft px-3 py-2.5 text-sm font-medium text-lt-ink">{value || "Not recorded"}</p>{helper ? <p className="lt-field-hint">{helper}</p> : null}</div>;
   return (
     <div className="lt-record-fact px-4 py-3">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lt-muted">{label}</p>

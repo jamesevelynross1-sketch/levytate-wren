@@ -14,9 +14,9 @@ type Props = {
 function Metric({ label, value, subtext }: { label: string; value: number; subtext: string }) {
   return (
     <div className="lt-provider__metric">
-      <p className="text-xs font-medium text-lt-muted">{label}</p>
-      <p className="mt-3 text-3xl font-semibold tracking-[-0.045em] tabular-nums">{value}</p>
-      <p className="mt-1 text-xs leading-5 text-lt-muted">{subtext}</p>
+      <p className="lt-provider__metric-label text-xs font-medium text-lt-muted">{label}</p>
+      <p className="lt-provider__metric-value mt-3 text-3xl font-semibold tracking-[-0.045em] tabular-nums">{value}</p>
+      <p className="lt-provider__metric-copy mt-1 text-xs leading-5 text-lt-muted">{subtext}</p>
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
       collaborationAvailable={collaborationAvailable}
       actions={<Link href="/levytate/provider/delivery" className="lt-provider__primary">Record progress <ArrowRight size={16} aria-hidden="true" /></Link>}
     >
-      <section aria-label="Provider activity" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section aria-label="Provider activity" className="lt-provider__metrics grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Metric label="Assigned learners" value={learners.length} subtext="Currently enrolled" />
         <Metric label="Programmes" value={programmeCount} subtext="Selected by employers" />
         <Metric label="Applications to review" value={outstanding.length} subtext="Ready for your response" />
@@ -60,8 +60,8 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
       <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
         <section className="lt-provider__card min-w-0" aria-labelledby="provider-action-heading">
           <div className="lt-provider__card-head">
-            <div>
-              <div className="flex items-center gap-2"><ClipboardCheck size={18} className="text-lt-accent" aria-hidden="true" /><h2 id="provider-action-heading" className="text-base font-semibold">Needs attention</h2></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-2"><ClipboardCheck size={18} className="mt-0.5 shrink-0 text-lt-accent" aria-hidden="true" /><h2 id="provider-action-heading" className="text-base font-semibold">Needs attention</h2></div>
               <p className="mt-1.5 text-xs text-lt-muted">Employer-approved applications awaiting your next step.</p>
             </div>
             {collaborationAvailable ? <Link className="lt-provider__inline" href="/levytate/provider/collaboration?tab=handoffs">All applications <ArrowRight size={15} /></Link> : null}
@@ -73,7 +73,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="lt-provider__row-icon"><UsersRound size={17} aria-hidden="true" /></div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold">{item.learnerName}</p>
+                      <p className="break-words text-sm font-semibold">{item.learnerName}</p>
                       <p className="mt-0.5 text-xs text-lt-muted">{item.programmeName}</p>
                       <p className="mt-0.5 text-xs text-lt-muted">{item.employerName} · Start <DateLabel value={item.expectedStartDate}/></p>
                     </div>
@@ -96,8 +96,8 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
 
         <section className="lt-provider__card min-w-0" aria-labelledby="provider-programme-heading">
           <div className="lt-provider__card-head">
-            <div>
-              <div className="flex items-center gap-2"><BookOpenText size={18} className="text-lt-accent" aria-hidden="true" /><h2 id="provider-programme-heading" className="text-base font-semibold">Your programmes</h2></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-2"><BookOpenText size={18} className="mt-0.5 shrink-0 text-lt-accent" aria-hidden="true" /><h2 id="provider-programme-heading" className="text-base font-semibold">Your programmes</h2></div>
               <p className="mt-1.5 text-xs text-lt-muted">Keep your offer current for employer decisions.</p>
             </div>
             {collaborationAvailable ? <Link className="lt-provider__inline" href="/levytate/provider/collaboration">Manage <ArrowRight size={15}/></Link> : null}
@@ -106,7 +106,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
             {orderedShowcases.map((item) => (
               <div key={item.id} className="lt-provider__data-row">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">{item.content.title}</p>
+                  <p className="break-words text-sm font-semibold">{item.content.title}</p>
                   <p className="mt-1 text-xs text-lt-muted">{item.content.standardId} · {item.content.marketingLinks.length} resources</p>
                 </div>
                 <span className="lt-provider__status">{item.status === "submitted" ? "In review" : "Draft"}</span>
@@ -121,7 +121,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
       <section aria-labelledby="provider-latest-heading" className="lt-provider__card mt-5">
         <div className="lt-provider__card-head">
           <div>
-            <div className="flex items-center gap-2"><Clock3 size={18} className="text-lt-accent" aria-hidden="true" /><h2 id="provider-latest-heading" className="text-base font-semibold">Latest learner updates</h2></div>
+            <div className="flex items-center gap-2"><Clock3 size={18} className="mt-0.5 shrink-0 text-lt-accent" aria-hidden="true" /><h2 id="provider-latest-heading" className="text-base font-semibold">Latest learner updates</h2></div>
             <p className="mt-1.5 text-xs text-lt-muted">Reports you’ve shared with employers.</p>
           </div>
           <Link href="/levytate/provider/delivery" className="lt-provider__inline">Learner workspace <ArrowRight size={15}/></Link>
@@ -132,7 +132,7 @@ export function ProviderHomeDashboard({ delivery, showcases, handoffs, collabora
               <div className="flex min-w-0 items-start gap-3">
                 <div className="lt-provider__row-icon"><FileText size={17}/></div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">{item.kind === "learner_progress" ? "Learner progress" : "Programme note"}</p>
+                  <p className="break-words text-sm font-semibold">{item.kind === "learner_progress" ? "Learner progress" : "Programme note"}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-lt-muted">
                     {item.kind === "learner_progress" && "summary" in item.payload
                       ? item.payload.summary : "deliveryNote" in item.payload ? item.payload.deliveryNote : "Provider report"}

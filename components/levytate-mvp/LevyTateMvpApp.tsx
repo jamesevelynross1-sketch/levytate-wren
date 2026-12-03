@@ -4,7 +4,6 @@ import { dialogTabBoundary, dialogTabStops, isTopmostDialog, topmostModalDialog 
 import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import {
-  ArrowRight,
   BellRing,
   BookOpenCheck,
   Building2,
@@ -574,7 +573,7 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
   return (
     <main data-testid="levytate-app-shell" className="levytate-workspace lt-design min-h-screen w-full min-w-0 bg-lt-canvas text-lt-ink">
       <header className="lt-topbar sticky top-0 z-40 backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.5rem] max-w-[1580px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-7">
+        <div className="lt-shell-topbar flex h-[4.5rem] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button ref={mobileMenuButtonRef} type="button" onClick={() => setMobileMenuOpen(true)} aria-expanded={mobileMenuOpen} aria-controls="levytate-mobile-navigation" aria-label="Open navigation" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#102c3d]/[0.09] bg-white text-lt-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 lg:hidden">
               <Menu size={19} aria-hidden="true" />
@@ -608,15 +607,8 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
         </div>
       </header>
 
-      {employerSetup && !employerSetup.complete && activeModule !== "Home" && availableModules.some((module) => module.name === "Home") ? <div className="border-b border-[#102c3d]/[0.08] bg-[#f1f7f3] px-4 py-2 sm:px-6" data-testid="employer-setup-return">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-lt-secondary">Workspace setup in progress · {employerSetup.steps.filter((step) => !step.optional && step.complete).length} of {employerSetup.steps.filter((step) => !step.optional).length} essentials saved</span>
-          <button type="button" onClick={() => openModule("Home")} className="min-h-10 font-semibold text-lt-accent hover:underline">Return to guided setup <ArrowRight size={14} className="ml-1 inline" aria-hidden="true"/></button>
-        </div>
-      </div> : null}
-
       {mobileMenuOpen ? <div className="fixed inset-0 z-50 lg:hidden"><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="absolute inset-0 bg-[#102c3d]/40 backdrop-blur-sm" /><aside ref={mobileDrawerRef} id="levytate-mobile-navigation" role="dialog" aria-modal="true" aria-labelledby="levytate-mobile-navigation-title" className="absolute inset-y-0 left-0 flex w-[min(88vw,22rem)] flex-col overflow-hidden bg-white shadow-[24px_0_80px_rgba(16,44,61,0.24)]">
-        <div className="flex h-[4.5rem] items-center justify-between border-b border-[#102c3d]/[0.08] px-4"><div><p id="levytate-mobile-navigation-title" className="text-sm font-semibold">{workspaceName}</p><p className="text-xs text-lt-muted">Navigation</p></div><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="grid h-11 w-11 place-items-center rounded-xl text-lt-muted hover:bg-[#f4f8f5] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20"><X size={19} aria-hidden="true" /></button></div>
+        <div className="flex min-h-[4.5rem] items-center justify-between gap-3 border-b border-[#102c3d]/[0.08] px-4 py-3"><div className="min-w-0"><p id="levytate-mobile-navigation-title" className="break-words text-sm font-semibold">{workspaceName}</p><p className="text-xs text-lt-muted">Navigation</p></div><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lt-muted hover:bg-[#f4f8f5] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20"><X size={19} aria-hidden="true" /></button></div>
         <nav aria-label="Mobile workspace navigation" className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
           <p className="px-3 pb-2 lt-eyebrow">Core workspace</p>
           <div className="grid gap-1">
@@ -670,7 +662,7 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
         </aside>
 
         <section className="w-full min-w-0 max-w-full">
-          <div className={activeModule === "Finance" ? "lt-finance-page w-full min-w-0" : "mx-auto w-full min-w-0 max-w-[1580px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7"}>
+          <div className={activeModule === "Finance" ? "lt-finance-page w-full min-w-0" : "lt-page-content"}>
             <header className={activeModule === "Finance" ? "lt-finance-pagehead" : "mb-5"}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div>{activeModule !== "Finance" && activeArea && activeArea.label !== moduleLabel(activeModule) ? <p className="lt-eyebrow mb-1">{activeArea.label}</p> : null}<h1 className={activeModule === "Finance" ? "lt-finance-page-title" : "lt-page-title"}>{moduleLabel(activeModule)}</h1>{activeModule !== "Finance" ? <p className="mt-1.5 max-w-3xl text-sm leading-6 text-lt-muted">{moduleCopy[activeModule]}</p> : null}</div></div>
               {activeArea && activeArea.modules.length > 1 ? <nav aria-label={`${activeArea.label} views`} className={`lt-tabs flex max-w-full overflow-x-auto ${activeModule === "Finance" ? "" : "mt-4"}`}>{activeArea.modules.map((module) => <button key={module} type="button" onClick={() => openModule(module as ModuleName)} aria-current={activeModule === module ? "page" : undefined} className={`lt-tab min-h-11 shrink-0 transition`}>{moduleLabel(module as ModuleName)}</button>)}</nav> : null}
@@ -739,7 +731,7 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
               </ModuleStackNav>
             ) : null}
           </div>
-          <nav aria-label="Trust and support" className="mx-auto mt-4 flex max-w-[1540px] flex-wrap gap-x-5 gap-y-1 border-t border-[#102c3d]/[0.06] px-4 pb-5 pt-3 text-xs font-semibold text-lt-muted sm:px-6 lg:px-8">
+          <nav aria-label="Trust and support" className="lt-shell-footer mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-[#102c3d]/[0.06] pb-5 pt-3 text-xs font-semibold text-lt-muted">
             <a href="/levytate/privacy" className="min-h-11 content-center hover:text-lt-accent">Privacy</a>
             <a href="/levytate/early-access-terms" className="min-h-11 content-center hover:text-lt-accent">Terms</a>
             <a href="/levytate/support" className="min-h-11 content-center hover:text-lt-accent">Support</a>

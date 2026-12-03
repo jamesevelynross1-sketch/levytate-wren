@@ -65,7 +65,7 @@ export function ProviderAppShell({
             <div className="flex min-w-0 items-center gap-3">
               <span className="lt-provider__avatar" aria-hidden="true">{providerName.charAt(0).toUpperCase() || "P"}</span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{providerName}</p>
+                <p className="truncate text-sm font-semibold" title={providerName}>{providerName}</p>
                 <p className="mt-0.5 text-xs text-lt-muted">{memberRole}</p>
               </div>
             </div>
@@ -99,8 +99,7 @@ export function ProviderAppShell({
             </header>
             <div className="lt-provider__body">{children}</div>
             <footer className="lt-provider__footer">
-              <ShieldCheck size={15} aria-hidden="true" />
-              <span>Only authorised employer relationships are shared. Provider updates require employer review.</span>
+              <span className="flex min-w-0 flex-1 items-start gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span>Only authorised employer relationships are shared. Provider updates require employer review.</span></span>
               <span className="ml-auto whitespace-nowrap text-lt-muted">LevyTate · Demo</span>
             </footer>
           </div>

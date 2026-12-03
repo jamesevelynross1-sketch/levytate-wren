@@ -58,8 +58,8 @@ export function ProviderLoginClient({
     <main className="lt-design lt-auth-shell grid min-h-screen place-items-center px-5 py-10">
       <aside className="lt-auth-story"><div className="lt-auth-mark">LevyTate<span className="ml-3 text-xs font-medium text-white/70">Provider workspace</span></div><div className="lt-auth-message"><p className="mb-4 text-xs font-semibold uppercase tracking-[0.12em]">Work together, with clarity</p><h2>A clearer way to work with employers.</h2><p className="mt-5 max-w-md text-base leading-7">Manage programme information, employer opportunities and delivery updates in one connected workspace.</p></div><p className="text-sm">Private, authorised access to your provider workspace.</p></aside>
       <section className="lt-auth-card w-full max-w-md bg-white p-6">
-        <div className="flex items-center justify-between gap-4">
-          <LevyTateLogo className="[--levytate-logo-size:2.55rem]" />
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <LevyTateLogo className="[--levytate-logo-size:2.25rem] sm:[--levytate-logo-size:2.55rem]" />
           <span className="rounded-full bg-[#eef9f5] px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-lt-accent">
             Provider
           </span>
@@ -108,8 +108,8 @@ export function ProviderLoginClient({
           <form onSubmit={requestLink} aria-busy={!ready || loading} className="mt-6 grid gap-4">
             {!ready ? <p role="status" className="text-sm text-lt-muted">Preparing secure sign-in…</p> : null}
             <fieldset disabled={!ready || loading} className="m-0 grid min-w-0 gap-4 border-0 p-0">
-            <label className="lt-label grid min-w-0 gap-1.5">
-              Work email
+            <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+              <span className="lt-field-label">Work email</span>
               <input
                 type="email"
                 name="email"

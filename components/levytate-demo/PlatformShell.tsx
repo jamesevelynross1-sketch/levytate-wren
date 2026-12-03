@@ -20,12 +20,12 @@ type PlatformShellProps = {
 
 export function PlatformShell({ tenantName, tenantLabel, activeItem = "Dashboard", navSections, topBar, children, sideRail }: PlatformShellProps) {
   return (
-    <main className="min-h-screen bg-[#f5f7f6] text-[#102c3d]">
+    <main className="lt-design min-h-screen bg-[#f5f7f6] text-[#102c3d]">
       <div className="grid min-h-screen lg:grid-cols-[296px_minmax(0,1fr)]">
         <PlatformSidebar tenantName={tenantName} tenantLabel={tenantLabel} activeItem={activeItem} navSections={navSections} />
         <div className="min-w-0">
           {topBar}
-          <div className="mx-auto grid w-full max-w-[1600px] gap-5 px-5 py-5 sm:px-7 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className={`mx-auto grid w-full max-w-[1600px] gap-5 px-5 py-5 sm:px-7 lg:px-8 ${sideRail ? "2xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
             <section className="min-w-0 space-y-5">{children}</section>
             {sideRail ? <aside className="grid h-fit gap-4 2xl:sticky 2xl:top-7">{sideRail}</aside> : null}
           </div>
@@ -49,7 +49,7 @@ export function PlatformTopBar({
   if (controlsOnly) {
     return (
       <header className="sticky top-0 z-30 border-b border-[#102c3d]/[0.08] bg-white/92 shadow-[0_1px_0_rgba(16,44,61,0.02)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] px-5 py-2 sm:px-7 lg:px-8">
+        <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-wrap items-center gap-3 px-5 py-2 sm:px-7 lg:px-8">
           {children}
         </div>
       </header>
@@ -58,11 +58,11 @@ export function PlatformTopBar({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#102c3d]/[0.08] bg-white/92 shadow-[0_1px_0_rgba(16,44,61,0.02)] backdrop-blur-xl">
-      <div className="mx-auto grid max-w-[1600px] gap-4 px-5 py-3.5 sm:px-7 lg:px-9 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+      <div className="mx-auto grid max-w-[1600px] gap-4 px-5 py-3.5 sm:px-7 lg:px-8 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
         <div className="flex min-w-0 flex-wrap items-center gap-4 sm:gap-5">
           <LevyTateLogo className="[--levytate-logo-size:2.55rem] sm:[--levytate-logo-size:2.9rem]" />
-          <div className="h-9 w-px shrink-0 bg-[#102c3d]/10" />
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="hidden h-9 w-px shrink-0 bg-[#102c3d]/10 sm:block" />
+          <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
             <PortakabinLogoBadge tenantName={tenantName} />
             <div className="min-w-0 border-l border-[#102c3d]/10 pl-4">
               <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#0b6f63]">Employer environment</p>
@@ -98,23 +98,23 @@ export function PlatformPanel({
 }) {
   return (
     <section className={`min-w-0 rounded-[1rem] border border-[#102c3d]/[0.065] bg-white p-4 shadow-[0_10px_28px_rgba(16,44,61,0.045)] ${className}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
           {eyebrow ? <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#c95568]">{eyebrow}</p> : null}
-          <h2 className="mt-1 text-lg font-semibold leading-6 tracking-[-0.01em] text-[#102c3d]">{title}</h2>
+          <h2 className={`${eyebrow ? "mt-1 " : ""}break-words text-lg font-semibold leading-6 tracking-[-0.01em] text-[#102c3d]`}>{title}</h2>
         </div>
-        {actions ? <div className="shrink-0">{actions}</div> : null}
+        {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 min-w-0">{children}</div>
     </section>
   );
 }
 
 export function PlatformMetric({ label, value, copy }: { label: string; value: string | number; copy?: string }) {
   return (
-    <article className="rounded-[1rem] border border-[#102c3d]/[0.06] bg-white p-3.5 shadow-[0_8px_20px_rgba(16,44,61,0.04)]">
-      <p className="text-xs font-medium text-[#102c3d]/48">{label}</p>
-      <p className="mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#102c3d]">{value}</p>
+    <article className="flex h-full min-w-0 flex-col rounded-[1rem] border border-[#102c3d]/[0.06] bg-white p-3.5 shadow-[0_8px_20px_rgba(16,44,61,0.04)]">
+      <p className="min-h-8 break-words text-xs font-medium leading-4 text-[#102c3d]/48">{label}</p>
+      <p className="mt-1.5 break-words text-2xl tabular-nums font-semibold tracking-[-0.025em] text-[#102c3d]">{value}</p>
       {copy ? <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-[#102c3d]/54">{copy}</p> : null}
     </article>
   );
@@ -139,7 +139,7 @@ export function PlatformButton({
   };
 
   return (
-    <button onClick={onClick} className={`inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold transition duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-[#159b8f]/15 ${variants[variant]} ${className}`}>
+    <button onClick={onClick} className={`inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold leading-5 [&>svg]:shrink-0 transition duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-[#159b8f]/15 ${variants[variant]} ${className}`}>
       {children}
     </button>
   );
@@ -147,7 +147,7 @@ export function PlatformButton({
 
 function PlatformSidebar({ tenantName, tenantLabel, activeItem, navSections }: { tenantName: string; tenantLabel: string; activeItem: string; navSections: PlatformNavSection[] }) {
   return (
-    <aside className="hidden border-r border-[#102c3d]/10 bg-white px-4 py-5 lg:flex lg:h-screen lg:flex-col">
+    <aside className="hidden border-r border-[#102c3d]/10 bg-white px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
       <div className="flex items-center px-2">
         <LevyTateLogo className="[--levytate-logo-size:2.65rem]" />
       </div>

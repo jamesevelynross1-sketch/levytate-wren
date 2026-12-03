@@ -142,8 +142,9 @@ describe('employer onboarding navigation in the actual shell', () => {
     hooks.store.data = data;
     (people!.props.onSetupPeopleSaved as () => void)();
     expect(location.searchParams.get('module')).toBe('People');
-    const returnPanel = descendants(render()).find(item => item.props['data-testid'] === 'employer-setup-return');
-    expect(returnPanel).toBeDefined();
+    const returnPanels = descendants(render()).filter(item => item.props['data-testid'] === 'employer-setup-return');
+    expect(returnPanels).toHaveLength(1);
+    const [returnPanel] = returnPanels;
     const returnButton = descendants(returnPanel).find(item => item.type === 'button');
     expect(returnButton).toBeDefined();
     (returnButton!.props.onClick as () => void)();

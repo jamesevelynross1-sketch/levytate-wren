@@ -76,7 +76,7 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
       actions={<button type="button" onClick={()=>void refresh().catch(()=>setError("Could not refresh learner updates."))} disabled={busy} className="lt-provider__secondary"><RefreshCw size={15}/> Refresh</button>}
     >
       {workspace.employers.length > 1 ? (
-        <label className="lt-provider__field mb-5 max-w-md">Employer
+        <label className="lt-form-field lt-provider__field mb-5 max-w-md"><span className="lt-field-label">Employer</span>
           <select value={employerId} disabled={busy||Boolean(retained)} className="lt-provider__input"
             onChange={event=>{setEmployerId(event.target.value);resetDraft()}}>
             {workspace.employers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -97,10 +97,10 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
             <p className="mt-1.5 text-xs leading-5 text-lt-muted">Your evidence goes to the employer for review before it changes the learner record.</p>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-              <fieldset disabled={busy||Boolean(retained)} className="flex flex-wrap gap-2">
+              <fieldset disabled={busy||Boolean(retained)} className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
                 <legend className="mb-2 text-xs font-semibold text-lt-secondary">Update type</legend>
                 {([["learner_progress","Learner progress"],["programme_note","Programme note"]] as const).map(([value,label])=>
-                  <label key={value} className={"inline-flex min-h-11 cursor-pointer items-center rounded-lg border px-4 text-xs font-semibold transition " +
+                  <label key={value} className={"inline-flex min-h-11 cursor-pointer items-center rounded-lg focus-within:ring-2 focus-within:ring-[#168777] focus-within:ring-offset-2 border px-4 text-xs font-semibold transition " +
                     (kind===value ? "border-[#7db6a7] bg-[#eaf4ef] text-[#11665a]" : "border-lt-border bg-white text-lt-secondary hover:bg-[#f7faf8]")}>
                     <input type="radio" className="sr-only" name="kind" checked={kind===value} disabled={busy||Boolean(retained)}
                       onChange={()=>{setKind(value);setTargetId(value==="learner_progress" ? employer.learners[0]?.id??"" : employer.programmes[0]?.id??"");setError("");}}/>
@@ -108,8 +108,8 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
                   </label>)}
               </fieldset>
 
-              <label htmlFor="delivery-target" className="lt-provider__field">
-                {kind==="learner_progress" ? "Learner" : "Programme"}
+              <label htmlFor="delivery-target" className="lt-form-field lt-provider__field">
+                <span className="lt-field-label">{kind==="learner_progress" ? "Learner" : "Programme"}</span>
                 <select id="delivery-target" value={targetId} disabled={busy||Boolean(retained)} required
                   onChange={event=>setTargetId(event.target.value)} className="lt-provider__input">
                   <option value="">Choose {kind==="learner_progress" ? "a learner" : "a programme"}</option>
@@ -118,15 +118,15 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
               </label>
               {!options.length && <p className="lt-provider__note" data-kind="error">No authorised {kind==="learner_progress"?"learners":"programmes"} are available for this employer.</p>}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label htmlFor="delivery-date" className="lt-provider__field">Date of evidence
+              <div className="lt-form-grid grid gap-4 sm:grid-cols-2">
+                <label htmlFor="delivery-date" className="lt-form-field lt-provider__field"><span className="lt-field-label">Date of evidence</span>
                   <input id="delivery-date" type="date" value={reportDate} required disabled={busy||Boolean(retained)}
                     onChange={event=>setReportDate(event.target.value)} className="lt-provider__input"/>
                 </label>
-                {kind==="learner_progress" ? <label htmlFor="delivery-progress" className="lt-provider__field">Actual progress (%)
+                {kind==="learner_progress" ? <label htmlFor="delivery-progress" className="lt-form-field lt-provider__field"><span className="lt-field-label">Actual progress (%)</span>
                   <input id="delivery-progress" type="number" min="0" max="100" step="1" value={percentage} required disabled={busy||Boolean(retained)}
                     onChange={event=>setPercentage(event.target.value)} className="lt-provider__input"/>
-                </label> : <label htmlFor="delivery-capacity" className="lt-provider__field">Capacity outlook
+                </label> : <label htmlFor="delivery-capacity" className="lt-form-field lt-provider__field"><span className="lt-field-label">Capacity outlook</span>
                   <select id="delivery-capacity" value={capacityStatus} disabled={busy||Boolean(retained)}
                     onChange={event=>setCapacityStatus(event.target.value as typeof capacityStatus)} className="lt-provider__input">
                     <option value="unknown">To confirm</option><option value="available">Available</option>
@@ -134,13 +134,13 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
                   </select>
                 </label>}
               </div>
-              {kind==="learner_progress" && <label htmlFor="delivery-next-review" className="lt-provider__field">Next review (optional)
+              {kind==="learner_progress" && <label htmlFor="delivery-next-review" className="lt-form-field lt-provider__field"><span className="lt-field-label">Next review (optional)</span>
                 <input id="delivery-next-review" type="date" min={reportDate} value={nextReviewDate} disabled={busy||Boolean(retained)}
                   onChange={event=>setNextReviewDate(event.target.value)} className="lt-provider__input"/>
               </label>}
 
-              <label htmlFor="delivery-summary" className="lt-provider__field">
-                {kind==="learner_progress" ? "Progress evidence and next steps" : "Programme delivery note"}
+              <label htmlFor="delivery-summary" className="lt-form-field lt-provider__field">
+                <span className="lt-field-label">{kind==="learner_progress" ? "Progress evidence and next steps" : "Programme delivery note"}</span>
                 <textarea id="delivery-summary" value={summary} required maxLength={1200} rows={4} disabled={busy||Boolean(retained)}
                   onChange={event=>setSummary(event.target.value)}
                   placeholder="What has changed, what has been achieved and what happens next?"
@@ -168,7 +168,7 @@ export function ProviderDeliveryWorkspace({initialWorkspace,collaborationAvailab
             </form>
           </section>
 
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <section className="lt-provider__card" aria-labelledby="provider-assigned-learners">
               <div className="lt-provider__card-head">
                 <div className="flex items-center gap-2"><UsersRound size={18} className="text-lt-accent"/>

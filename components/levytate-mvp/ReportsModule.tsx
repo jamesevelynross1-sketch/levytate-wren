@@ -20,11 +20,11 @@ export function ReportsModule() {
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <section className="lt-stat-grid grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {insights.map((insight) => (
-          <article key={insight.title} className="rounded-xl border border-[#102c3d]/[0.07] bg-white px-4 py-4 shadow-[0_14px_32px_rgba(16,44,61,0.045)]">
+          <article key={insight.title} className="lt-stat-card rounded-xl border border-[#102c3d]/[0.07] bg-white px-4 py-4 shadow-[0_14px_32px_rgba(16,44,61,0.045)]">
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#c95568]">{insight.title}</p>
-            <p className="mt-3 text-2xl font-semibold text-[#102c3d]">{insight.value}</p>
+            <p className="text-2xl font-semibold tabular-nums text-[#102c3d]">{insight.value}</p>
             <p className="mt-2 text-sm leading-6 text-[#102c3d]/58">{insight.copy}</p>
           </article>
         ))}
@@ -114,7 +114,7 @@ function buildMix(values: string[]) {
 }
 
 function MetricTile({ icon: Icon, label, value, copy }: { icon: typeof Users; label: string; value: string; copy: string }) {
-  return <div className="rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4"><div className="flex items-center gap-2 text-[#0b6f63]"><Icon size={15} /><p className="text-xs font-semibold uppercase tracking-[0.12em]">{label}</p></div><p className="mt-3 text-2xl font-semibold text-[#102c3d]">{value}</p><p className="mt-2 text-sm leading-6 text-[#102c3d]/58">{copy}</p></div>;
+  return <div className="lt-stat-card rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4"><div className="flex min-w-0 items-start gap-2 text-[#0b6f63]"><Icon size={15} className="mt-0.5 shrink-0" /><p className="text-xs font-semibold uppercase tracking-[0.12em]">{label}</p></div><p className="text-2xl font-semibold tabular-nums text-[#102c3d]">{value}</p><p className="mt-2 text-sm leading-6 text-[#102c3d]/58">{copy}</p></div>;
 }
 
 function MixList({ items, fallback }: { items: Array<{ label: string; value: number }>; fallback: string }) {

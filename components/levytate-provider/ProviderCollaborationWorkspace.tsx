@@ -172,8 +172,8 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
               <p className="mt-1 text-xs text-lt-muted">Start with the essentials. Add delivery details and resources below.</p></div>
             <button type="button" onClick={()=>setEditor(null)} className="lt-provider__secondary">Cancel</button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="lt-provider__field">Existing programme (optional)
+          <div className="lt-form-grid grid gap-4 sm:grid-cols-2">
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Existing programme (optional)</span>
               <select className={control} value={editor.linkedProgrammeId} onChange={e=>{
                 const linked=showcase.programmes.find(p=>p.id===e.target.value);
                 setEditor(cur=>cur?{...cur,linkedProgrammeId:e.target.value,content:linked?{...cur.content,title:linked.name,standardId:linked.standardId}:cur.content}:null);
@@ -181,58 +181,58 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
                 <option value="">Propose a new programme</option>{showcase.programmes.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
               </select>
             </label>
-            <label className="lt-provider__field">Apprenticeship standard ID
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Apprenticeship standard ID</span>
               <input className={control} required readOnly={Boolean(editor.linkedProgrammeId)} value={editor.content.standardId} onChange={e=>update("standardId",e.target.value.toUpperCase())} placeholder="ST0118"/>
-              <span className="mt-1 block text-xs font-normal text-lt-muted">Must be a published standard with a valid funding band. No provider can change Skills England funding data.</span>
+              <span className="lt-field-hint text-xs font-normal text-lt-muted">Must be a published standard with a valid funding band. No provider can change Skills England funding data.</span>
             </label>
-            <label className="lt-provider__field sm:col-span-2">Programme name
+            <label className="lt-form-field lt-provider__field sm:col-span-2"><span className="lt-field-label">Programme name</span>
               <input className={control} required maxLength={160} value={editor.content.title} onChange={e=>update("title",e.target.value)} placeholder="Data Analyst Apprenticeship"/>
             </label>
-            <label className="lt-provider__field sm:col-span-2">Programme overview
+            <label className="lt-form-field lt-provider__field sm:col-span-2"><span className="lt-field-label">Programme overview</span>
               <textarea className={textArea} required minLength={30} maxLength={1800} rows={4} value={editor.content.overview} onChange={e=>update("overview",e.target.value)} placeholder="Business problems addressed, practical application and what makes your delivery distinctive."/>
             </label>
-            <label className="lt-provider__field">Training duration (months)
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Training duration (months)</span>
               <input type="number" className={control} min={1} max={72} value={editor.content.trainingMonths} onChange={e=>update("trainingMonths",Number(e.target.value))}/>
             </label>
-            <label className="lt-provider__field">Starts / cohort availability
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Starts / cohort availability</span>
               <input className={control} maxLength={300} value={editor.content.startOptions} onChange={e=>update("startOptions",e.target.value)} placeholder="e.g. monthly enrolments"/>
             </label>
           </div>
           <details className="lt-provider__disclosure" key={editor.id+"-delivery"}>
-            <summary>Delivery, outcomes &amp; support <span className="ml-auto text-xs font-normal text-lt-muted">Make your offer stand out</span></summary>
-            <div className="lt-provider__disclosure-body grid gap-4 sm:grid-cols-2">
+            <summary><span className="min-w-0">Delivery, outcomes &amp; support</span><span className="ml-auto hidden text-xs font-normal text-lt-muted sm:block">Make your offer stand out</span></summary>
+            <div className="lt-form-grid lt-provider__disclosure-body grid gap-4 sm:grid-cols-2">
               {([["targetRoles","Suitable roles and departments"],["keyOutcomes","Skills and business outcomes"],["deliveryModels","Delivery formats"],["regions","Delivery regions"]] as const).map(([key,label])=>
-                <label key={key} className="lt-provider__field">{label}
+                <label key={key} className="lt-form-field lt-provider__field"><span className="lt-field-label">{label}</span>
                   <textarea className={textArea} rows={2} value={listDrafts[key]}
                     onChange={e=>setListDrafts(current=>({...current,[key]:e.target.value}))} placeholder={key==="deliveryModels"?"Online, blended, face-to-face":"Separate entries with commas"}/>
                 </label>)}
               {([["cohortCapacity","Typical cohort capacity"],["learnerSupport","Learner support and accessibility"],["employerSupport","Employer reviews and support"],["assessmentApproach","Assessment and project approach"],["workplaceCommitment","Employer requirements"],["qualityEvidence","Quality and outcome evidence"],["priceNotes","Commercial notes (not official funding)"]] as const).map(([key,label])=>
-                <label key={key} className="lt-provider__field">{label}
+                <label key={key} className="lt-form-field lt-provider__field"><span className="lt-field-label">{label}</span>
                   <textarea className={textArea} rows={2} maxLength={key==="learnerSupport"||key==="employerSupport"?1000:700}
                     value={editor.content[key]} onChange={e=>update(key,e.target.value)}/>
                 </label>)}
             </div>
           </details>
           <details className="lt-provider__disclosure" key={editor.id+"-resources"} open={openResources} onToggle={event=>setOpenResources(event.currentTarget.open)}>
-            <summary>Brochures &amp; resources <span className="ml-auto text-xs font-normal text-lt-muted">{editor.content.marketingLinks.length} linked</span></summary>
+            <summary><span className="min-w-0">Brochures &amp; resources</span><span className="ml-auto shrink-0 text-xs font-normal text-lt-muted">{editor.content.marketingLinks.length} linked</span></summary>
             <div className="lt-provider__disclosure-body">
 <p className="lt-provider__section-help">Link to brochures, case studies and videos hosted by your provider. Direct file uploads are not yet available.</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.3fr_1fr_auto]">
-              <label className="lt-provider__field">Name<input className={control} value={linkDraft.label} maxLength={90} onChange={e=>setLinkDraft(x=>({...x,label:e.target.value}))} placeholder="Course brochure"/></label>
-              <label className="lt-provider__field">HTTPS link<input className={control} value={linkDraft.url} onChange={e=>setLinkDraft(x=>({...x,url:e.target.value}))} placeholder="https://provider.co.uk/guide.pdf"/></label>
-              <label className="lt-provider__field">Type<select className={control} value={linkDraft.type} onChange={e=>setLinkDraft(x=>({...x,type:e.target.value as MarketingLink["type"]}))}>
+            <div className="lt-provider__resource-editor mt-4 grid items-end gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+              <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Name</span><input className={control} value={linkDraft.label} maxLength={90} onChange={e=>setLinkDraft(x=>({...x,label:e.target.value}))} placeholder="Course brochure"/></label>
+              <label className="lt-form-field lt-provider__field"><span className="lt-field-label">HTTPS link</span><input className={control} value={linkDraft.url} onChange={e=>setLinkDraft(x=>({...x,url:e.target.value}))} placeholder="https://provider.co.uk/guide.pdf"/></label>
+              <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Type</span><select className={control} value={linkDraft.type} onChange={e=>setLinkDraft(x=>({...x,type:e.target.value as MarketingLink["type"]}))}>
                 {(["brochure","course_guide","case_study","video","presentation","website","other"] as const).map(v=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}
               </select></label>
               <button type="button" onClick={()=>{
                 if(!providerMarketingLinkSchema.safeParse(linkDraft).success){setError("Enter a descriptive resource name and valid public HTTPS URL.");return;}
                 setEditor(current=>current?{...current,content:{...current.content,marketingLinks:[...current.content.marketingLinks,linkDraft]}}:null);
                 setLinkDraft({label:"",url:"",type:"brochure"});setError("");
-              }} disabled={editor.content.marketingLinks.length>=12} className="lt-provider__primary self-end">Add link</button>
+              }} disabled={editor.content.marketingLinks.length>=12} className="lt-provider__primary min-w-0 self-end">Add link</button>
             </div>
             <div className="mt-4 grid gap-2">{editor.content.marketingLinks.map((item,i)=>
               <div key={i} className="flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-xs">
                 <a href={item.url} rel="noopener noreferrer" target="_blank" className="min-w-0 truncate font-semibold text-lt-accent">{item.label} · {item.type.replaceAll("_"," ")} <ExternalLink size={12} className="inline"/></a>
-                <button type="button" className="font-semibold text-[#9d344b]" onClick={()=>setEditor(current=>current?{...current,content:{...current.content,marketingLinks:current.content.marketingLinks.filter((_,j)=>i!==j)}}:null)}>Remove</button>
+                <button type="button" className="min-h-11 shrink-0 px-1 font-semibold text-[#9d344b]" onClick={()=>setEditor(current=>current?{...current,content:{...current.content,marketingLinks:current.content.marketingLinks.filter((_,j)=>i!==j)}}:null)}>Remove</button>
               </div>)}
             </div>
             </div>
@@ -263,8 +263,8 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
           <h2 id="provider-resource-heading" className="text-base font-semibold">Linked resources ({counts.resources})</h2>
           <p className="mt-1 max-w-xl text-xs leading-5 text-lt-muted">Files and videos stay linked to the programmes they support.</p>
         </div>
-        {showcase.canEdit?<div className="flex flex-wrap items-end gap-2">
-          <label className="lt-provider__field">Programme
+        {showcase.canEdit?<div className="grid w-full min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end lg:max-w-lg">
+          <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Programme</span>
             <select className={control} value={resourceProgramme} onChange={e=>setResourceProgramme(e.target.value)}>
               <option value="">Choose a programme</option>
               {showcase.entries.map(item=><option key={item.id} value={item.id}>{item.content.title}</option>)}
@@ -305,8 +305,8 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
             <span className="lt-provider__status">{item.decision?providerHandoffDecisionLabel[item.decision]:"Awaiting your response"}</span>
           </div>
           {item.note?<p className="mt-3 text-xs leading-5 text-lt-muted">Latest provider response: {item.note}</p>:null}
-          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,190px)_minmax(0,1fr)_auto] sm:items-end">
-            <label className="lt-provider__field">Decision
+          <div className="mt-4 grid min-w-0 gap-4">
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Decision</span>
               <select className={control} value={handoffDecisions[item.organisationId+":"+item.learnerRecordId]??item.decision??"accepted_for_onboarding"}
                 onChange={e=>setHandoffDecisions(prev=>({...prev,[item.organisationId+":"+item.learnerRecordId]:e.target.value as ProviderHandoffAction["decision"]}))}>
                 <option value="accepted_for_onboarding">Accept for onboarding</option>
@@ -314,14 +314,14 @@ export function ProviderCollaborationWorkspace({initialShowcase,initialHandoffs,
                 <option value="declined">Unable to proceed</option>
               </select>
             </label>
-            <label className="lt-provider__field">Reason / next step
+            <label className="lt-form-field lt-provider__field"><span className="lt-field-label">Reason / next step</span>
               <textarea value={handoffNotes[item.organisationId+":"+item.learnerRecordId]??""} rows={2} minLength={12} maxLength={1200}
                 onChange={e=>setHandoffNotes(v=>({...v,[item.organisationId+":"+item.learnerRecordId]:e.target.value}))}
                 className={textArea} placeholder="What happens next? At least 12 characters."/>
             </label>
             <button type="button" disabled={busy||(handoffNotes[item.organisationId+":"+item.learnerRecordId]??"").trim().length<12}
               onClick={()=>void respond(item,handoffDecisions[item.organisationId+":"+item.learnerRecordId]??item.decision??"accepted_for_onboarding")}
-              className="lt-provider__primary self-end">Send response <ArrowRight size={15}/></button>
+              className="lt-provider__primary w-full justify-self-start sm:w-auto">Send response <ArrowRight size={15}/></button>
           </div>
         </article>)}
         {!handoffs.handoffs.length?<p className="lt-provider__empty text-sm">No new onboarding referrals are waiting for this provider.</p>:null}

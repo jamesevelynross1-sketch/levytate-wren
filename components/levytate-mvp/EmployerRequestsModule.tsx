@@ -723,7 +723,7 @@ function RequirementForm({ form, programmes, busy, onChange, onSaveDraft, onImpr
           </div>
         </fieldset>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="lt-form-grid mt-5 grid min-w-0 gap-4 md:grid-cols-2">
           {form.requestMode === "programme_led" ? <SelectField label="Programme" required value={form.programmeId} onChange={(programmeId) => onChange({ programmeId })} options={[{ value: "", label: "Select a programme" }, ...programmes.map((programme) => ({ value: programme.id, label: `${programme.name} — ${programme.providerName}` }))]} /> : null}
           <TextField label="Request title" required value={form.title} onChange={(title) => onChange({ title })} placeholder="Data and automation development" wide={form.requestMode !== "programme_led"} />
           <TextArea label="Requirement / outcome" required value={form.businessOutcome} onChange={(businessOutcome) => onChange({ businessOutcome })} placeholder="What should this programme help the organisation achieve?" wide />
@@ -731,7 +731,7 @@ function RequirementForm({ form, programmes, busy, onChange, onSaveDraft, onImpr
       </Panel>
 
       <Panel title="Cohort and delivery" copy="Use ‘Not confirmed’ rather than inventing detail.">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-2">
           <SelectField label="Approximate learners" value={form.learnerVolumeKind} onChange={(learnerVolumeKind) => onChange({ learnerVolumeKind: learnerVolumeKind as RequestFormState["learnerVolumeKind"] })} options={[
             { value: "not_confirmed", label: "Not confirmed" }, { value: "exact", label: "Exact number" }, { value: "approximate", label: "Approximate number" }, { value: "range", label: "Range" },
           ]} />
@@ -747,7 +747,7 @@ function RequirementForm({ form, programmes, busy, onChange, onSaveDraft, onImpr
 
       <details className="rounded-2xl border border-[#27456a]/[0.09] bg-white p-5">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17786e]">Add useful detail <span className="ml-2 text-xs font-normal text-[#607487]">Optional</span></summary>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="lt-form-grid mt-4 grid min-w-0 gap-4 md:grid-cols-2">
           <TextField label="Departments / functions" value={form.departments} onChange={(departments) => onChange({ departments })} placeholder="Finance, Operations" />
           <TextField label="Target roles" value={form.targetRoles} onChange={(targetRoles) => onChange({ targetRoles })} placeholder="Analysts, team leaders" />
           <SelectField label="Who is the cohort for?" value={form.workforceComposition} onChange={(workforceComposition) => onChange({ workforceComposition: workforceComposition as RequestFormState["workforceComposition"] })} options={[{ value: "unknown", label: "Not confirmed" }, { value: "existing_employees", label: "Existing employees" }, { value: "new_recruits", label: "New recruits" }, { value: "mixed", label: "A mixed cohort" }]} />
@@ -1147,15 +1147,15 @@ function ChoiceCard({ checked, title, copy, onClick }: { checked: boolean; title
 }
 
 function TextField({ label, value, onChange, required = false, type = "text", min, placeholder, wide = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string; min?: string; placeholder?: string; wide?: boolean }) {
-  return <label className={`grid min-w-0 gap-1.5 ${wide ? "md:col-span-2" : ""}`}><span className={labelClass}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><input required={required} type={type} min={min} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={inputClass} /></label>;
+  return <label className={`lt-form-field grid min-w-0 gap-1.5 ${wide ? "md:col-span-2" : ""}`}><span className={`lt-field-label ${labelClass}`}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><input required={required} type={type} min={min} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={inputClass} /></label>;
 }
 
 function SelectField({ label, value, options, onChange, required = false }: { label: string; value: string; options: Array<string | { value: string; label: string }>; onChange: (value: string) => void; required?: boolean }) {
-  return <label className="grid min-w-0 gap-1.5"><span className={labelClass}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><select required={required} value={value} onChange={(event) => onChange(event.target.value)} className={inputClass}>{options.map((option) => typeof option === "string" ? <option key={option} value={option}>{option}</option> : <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+  return <label className="lt-form-field grid min-w-0 gap-1.5"><span className={`lt-field-label ${labelClass}`}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><select required={required} value={value} onChange={(event) => onChange(event.target.value)} className={inputClass}>{options.map((option) => typeof option === "string" ? <option key={option} value={option}>{option}</option> : <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
 }
 
 function TextArea({ label, value, onChange, required = false, wide = false, placeholder }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; wide?: boolean; placeholder?: string }) {
-  return <label className={`grid min-w-0 gap-1.5 ${wide ? "md:col-span-2" : ""}`}><span className={labelClass}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><textarea required={required} rows={3} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`${inputClass} h-auto min-h-24 resize-y py-3 leading-6`} /></label>;
+  return <label className={`lt-form-field grid min-w-0 gap-1.5 ${wide ? "md:col-span-2" : ""}`}><span className={`lt-field-label ${labelClass}`}>{label}{required ? <span aria-hidden="true"> *</span> : null}</span><textarea required={required} rows={3} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`${inputClass} h-auto min-h-24 resize-y py-3 leading-6`} /></label>;
 }
 
 function Checkbox({ checked, onChange, label, description, disabled = false }: { checked: boolean; onChange: (value: boolean) => void; label: string; description?: string; disabled?: boolean }) {
@@ -1357,7 +1357,7 @@ function moveRequestTabFocus(
   window.requestAnimationFrame(() => document.getElementById(requestTabId(nextTab))?.focus());
 }
 
-const inputClass = "h-11 min-w-0 w-full rounded-xl border border-[#8492a1] bg-[#fbfcfb] px-3 text-sm text-[#27456a] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-[#607487] focus:border-[#17786e] focus:bg-white focus:ring-4 focus:ring-[#17786e]/[0.12]";
+const inputClass = "lt-control h-11 min-w-0 w-full rounded-xl border border-[#8492a1] bg-[#fbfcfb] px-3 text-sm text-[#27456a] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-[#607487] focus:border-[#17786e] focus:bg-white focus:ring-4 focus:ring-[#17786e]/[0.12]";
 const labelClass = "text-xs font-semibold text-[#52677d]";
 const sectionTitle = "text-[11px] font-bold uppercase tracking-[0.12em] text-[#607487]";
 const primaryButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#27456a] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1d3654] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17786e] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45";

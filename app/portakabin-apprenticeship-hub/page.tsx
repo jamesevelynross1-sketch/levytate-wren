@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/levytate/design-system.css";
 import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { LevyTateLogo, PlatformButton, PlatformMetric, PlatformPanel, PlatformTopBar } from "@/components/levytate-demo/PlatformShell";
 import { buildFallbackResponse } from "@/lib/levytate-ai/fallback";
@@ -234,7 +235,7 @@ export default function PortakabinApprenticeshipHub() {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[linear-gradient(180deg,#f8faf8_0%,#f2f6f4_48%,#f6f8f7_100%)] text-[#102c3d]">
+    <main className="lt-design min-h-screen overflow-hidden bg-[linear-gradient(180deg,#f8faf8_0%,#f2f6f4_48%,#f6f8f7_100%)] text-[#102c3d]">
       <Sidebar role={role} activeSection={activeSection} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} onNavigate={openSection} />
 
       <div className={`h-screen min-w-0 overflow-y-auto transition-[margin] duration-300 ease-out ${sidebarCollapsed ? "lg:ml-[92px]" : "lg:ml-[296px]"}`}>

@@ -45,6 +45,31 @@ async function matrix({page,app,path,output,name,check,widths=[390,640,768,1280,
   await page.setViewportSize({width:1280,height:900});
   check("Visual "+name+": no document overflow at "+widths.join("/")+" CSS px",findings.every(item=>item.fit));
 }
+// Check rendered geometry, not CSS class presence: a wrapped caption or a hint
+// must not move one input away from the other controls on the same visual row.
+async function fieldGeometry(scope){
+  return scope.evaluate(root=>{
+    let rows=0,controls=0;
+    const failures=[];
+    for(const grid of root.querySelectorAll('.lt-form-grid')){
+      const groups=new Map();
+      for(const field of grid.querySelectorAll(':scope > .lt-form-field')){
+        // Composite search, tags and checkbox fields align their styled outer
+        // control. The native input inside is deliberately smaller/inset.
+        const control=field.querySelector(':scope > .lt-field-control')
+          ?? field.querySelector(':scope > input:not([type="checkbox"]):not([type="hidden"]),:scope > select,:scope > textarea,:scope > button');
+        if(!control||!control.getClientRects().length)continue;
+        const box=field.getBoundingClientRect(),rect=control.getBoundingClientRect();
+        if(!box.width||!rect.width)continue;
+        const key=Math.round(box.top),row=groups.get(key)??[];
+        row.push(rect.top);groups.set(key,row);controls++;
+        if(rect.left<box.left-1||rect.right>box.right+1)failures.push('control outside field');
+      }
+      for(const row of groups.values())if(row.length>1){rows++;if(Math.max(...row)-Math.min(...row)>1)failures.push('unaligned controls');}
+    }
+    return {rows,controls,failures};
+  });
+}
 export async function captureBlankLogin({app,page,manifest,check}){
   const output=rootFor(app,manifest);
   approvedPage(page,app,"/levytate/login");
@@ -217,6 +242,12 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     const dialog=page.getByRole("dialog",{name:"Add employee",exact:true});
     await dialog.waitFor();
     await dialog.getByLabel("Employee name",{exact:true}).fill("Fictional unsaved visual check");
+    for(const width of [320,390,768,1280]){
+      const size=await layout(page,width,850);
+      const fields=await fieldGeometry(dialog);
+      check("Visual People editor: bounded aligned controls at "+width+"px",size.fit&&fields.controls>0&&fields.failures.length===0);
+    }
+    await layout(page,390,850);
     await capture(page,app,"/levytate/app",output,"employer-add-employee-390");
     await page.keyboard.press("Escape");
     await dialog.waitFor({state:"hidden"});
@@ -237,6 +268,21 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
   });
   await run("finance editor and forecast interaction",async()=>{
     const page=await open(lead,"Finance","Finance",page=>page.getByTestId("levy-funding-planner").waitFor());
+    for(const width of [320,390,768,1280,1440,1920]){
+      const size=await layout(page,width);
+      const fields=await fieldGeometry(page.getByTestId("levy-funding-planner"));
+      const metrics=await page.getByTestId("finance-summary").evaluate(root=>{
+        const groups=new Map();
+        for(const card of root.children){
+          const key=Math.round(card.getBoundingClientRect().top),row=groups.get(key)??[];
+          row.push(['.lt-finance-metric-label','.lt-finance-number','.lt-finance-metric-copy'].map(selector=>card.querySelector(selector).getBoundingClientRect().top));
+          groups.set(key,row);
+        }
+        return [...groups.values()].every(row=>[0,1,2].every(index=>Math.max(...row.map(item=>item[index]))-Math.min(...row.map(item=>item[index]))<=1));
+      });
+      check("Visual Finance: paired inputs and KPI baselines at "+width+"px",size.fit&&fields.controls>=2&&fields.failures.length===0&&metrics);
+    }
+    await layout(page,1280);
     await page.getByRole("button",{name:"Plan a cohort",exact:true}).click();
     const editor=page.getByTestId("cohort-editor");
     await editor.waitFor();
@@ -280,6 +326,11 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     check("Visual Finance: no commercial/private budget selector remains",await editor.getByText("Private budget",{exact:true}).count()===0&&await editor.getByText("Funding route",{exact:true}).count()===0);
     await editor.getByLabel("Funding band (£)",{exact:true}).fill("12000");
     await editor.getByLabel("Training months",{exact:true}).fill("12");
+    for(const width of [390,1280,1440]){
+      await layout(page,width);
+      const fields=await fieldGeometry(editor);
+      check("Visual Finance cohort: wrapped field captions align at "+width+"px",fields.controls>=8&&fields.failures.length===0);
+    }
     console.log("VISUAL finance step: funding assumptions entered");
     await editor.getByLabel("Learners",{exact:true}).fill("3");
     console.log("VISUAL finance valid draft input controls reached");

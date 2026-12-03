@@ -107,7 +107,7 @@ export function EarlyAccessModule() {
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-4 lg:grid-cols-4">
+      <section className="lt-stat-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard label="Requests captured" value={counts.total} copy="Early Access opportunities currently held inside the workspace." />
         <SummaryCard label="New for review" value={counts.new} copy="Fresh employer requests that need a first commercial response." />
         <SummaryCard label="Contacted" value={counts.contacted} copy="Organisations that have had an initial LevyTate follow-up." />
@@ -224,9 +224,9 @@ export function EarlyAccessModule() {
 
 function SummaryCard({ label, value, copy }: { label: string; value: number; copy: string }) {
   return (
-    <article className="rounded-xl border border-[#102c3d]/[0.075] bg-white p-5 shadow-[0_14px_36px_rgba(16,44,61,0.045)]">
+    <article className="lt-stat-card rounded-xl border border-[#102c3d]/[0.075] bg-white p-5 shadow-[0_14px_36px_rgba(16,44,61,0.045)]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#c95568]">{label}</p>
-      <p className="mt-3 text-3xl font-semibold tracking-[-0.03em]">{value}</p>
+      <p className="text-3xl font-semibold tabular-nums tracking-[-0.03em]">{value}</p>
       <p className="mt-2 text-sm leading-6 text-[#102c3d]/58">{copy}</p>
     </article>
   );

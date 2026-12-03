@@ -14,10 +14,10 @@ const toneStyles: Record<OperationalTone, { dot: string; text: string; surface: 
 export function OperationalMetricRail({ items }: { items: Array<{ label: string; value: string | number; tone?: OperationalTone; onClick?: () => void }> }) {
   return (
     <section aria-label="Operational status" className="lt-panel overflow-hidden">
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
+      <div className="lt-stat-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
         {items.map((item) => {
-          const content = <><span className={`h-2 w-2 shrink-0 rounded-full ${toneStyles[item.tone ?? "neutral"].dot}`} aria-hidden="true" /><span><strong className="block text-2xl font-semibold tabular-nums tracking-[-0.035em] text-[#102c3d]">{item.value}</strong><span className="mt-0.5 block text-xs font-medium leading-5 text-lt-muted">{item.label}</span></span></>;
-          const className = "flex min-h-20 items-center gap-3 border-b border-r border-[#102c3d]/[0.07] px-4 py-3 text-left last:border-r-0 sm:min-h-24 xl:border-b-0";
+          const content = <><span className="flex min-w-0 items-center gap-3"><span className={`h-2 w-2 shrink-0 rounded-full ${toneStyles[item.tone ?? "neutral"].dot}`} aria-hidden="true" /><strong className="min-w-0 break-words text-2xl font-semibold tabular-nums tracking-[-0.035em] text-[#102c3d]">{item.value}</strong></span><span className="min-w-0 pl-5 text-xs font-medium leading-5 text-lt-muted">{item.label}</span></>;
+          const className = "lt-stat-card min-h-20 border-b border-r border-[#102c3d]/[0.07] px-4 py-3 text-left last:border-r-0 sm:min-h-24 xl:border-b-0";
           return item.onClick ? <button key={item.label} type="button" onClick={item.onClick} className={`${className} transition hover:bg-[#f8fbfa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#159b8f]`}>{content}</button> : <div key={item.label} className={className}>{content}</div>;
         })}
       </div>

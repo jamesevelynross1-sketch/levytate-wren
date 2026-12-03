@@ -250,9 +250,9 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
                 <ChevronDown size={15} className="transition group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="grid gap-2 border-t border-[#102c3d]/[0.06] p-2">
-                <select aria-label="Manager" value={managerFilter} onChange={(event) => setManagerFilter(event.target.value)} className="h-10 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-semibold text-lt-muted"><option value="All">All managers</option>{managers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}</select>
-                <select aria-label="Site" value={siteFilter} onChange={(event) => setSiteFilter(event.target.value)} className="h-10 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-semibold text-lt-muted"><option value="All">All sites</option>{sites.map((site) => <option key={site}>{site}</option>)}</select>
-                <select aria-label="Application status" value={applicationFilter} onChange={(event) => setApplicationFilter(event.target.value)} className="h-10 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-semibold text-lt-muted"><option value="All">All applications</option>{applicationStatuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</select>
+                <select aria-label="Manager" value={managerFilter} onChange={(event) => setManagerFilter(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-muted"><option value="All">All managers</option>{managers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}</select>
+                <select aria-label="Site" value={siteFilter} onChange={(event) => setSiteFilter(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-muted"><option value="All">All sites</option>{sites.map((site) => <option key={site}>{site}</option>)}</select>
+                <select aria-label="Application status" value={applicationFilter} onChange={(event) => setApplicationFilter(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-muted"><option value="All">All applications</option>{applicationStatuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</select>
               </div>
             </details>
           </div>

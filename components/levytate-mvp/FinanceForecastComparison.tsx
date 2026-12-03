@@ -56,24 +56,24 @@ export function FinanceForecastComparison({ baseline, planned, horizon, unknownO
       view={activeView}
     />
 
-    {month ? <div className="lt-finance-chart-readout grid grid-cols-3 gap-x-4 gap-y-3 rounded-xl border border-lt-border bg-[#f7faf9] px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))]">
-      <label className="col-span-3 flex items-center justify-between gap-3 sm:col-span-1 sm:block">
+    {month ? <div className="lt-finance-chart-readout rounded-xl border border-lt-border bg-[#f7faf9] px-4 py-3">
+      <label className="lt-finance-readout-item lt-finance-readout-month">
         <span className="block text-xs font-medium text-lt-muted">Explore a month</span>
-        <select aria-label="Explore forecast month" className="max-w-full rounded-md border border-[#102c3d]/15 bg-white px-2 py-1.5 text-xs font-semibold text-lt-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lt-accent sm:mt-1" value={month.month} onChange={event => setSelectedMonth(event.target.value)}>
+        <select aria-label="Explore forecast month" className="min-h-9 min-w-0 max-w-full rounded-md border border-[#102c3d]/15 bg-white px-2 py-1.5 text-xs font-semibold text-lt-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lt-accent" value={month.month} onChange={event => setSelectedMonth(event.target.value)}>
           {comparison.rows.map(row => <option key={row.month} value={row.month}>{monthLabel(row.month)}</option>)}
         </select>
       </label>
-      <div className="min-w-0 self-center">
+      <div className="lt-finance-readout-item">
         <p className="text-xs leading-4 text-lt-muted">{activeView === "cash" ? "Existing cash" : "Balance · existing"}</p>
-        <strong className="mt-1 block break-words text-sm font-semibold tabular-nums text-lt-ink">{gbp(activeView === "cash" ? month.cashBaselinePence : month.levyBaselinePence)}</strong>
+        <strong className="lt-finance-readout-value break-words text-sm font-semibold tabular-nums text-lt-ink">{gbp(activeView === "cash" ? month.cashBaselinePence : month.levyBaselinePence)}</strong>
       </div>
-      <div className="min-w-0 self-center">
+      <div className="lt-finance-readout-item">
         <p className="text-xs leading-4 text-lt-muted">With proposed starts</p>
-        <strong className="mt-1 block break-words text-sm font-semibold tabular-nums text-lt-accent">{gbp(activeView === "cash" ? month.cashPlannedPence : month.levyPlannedPence)}</strong>
+        <strong className="lt-finance-readout-value break-words text-sm font-semibold tabular-nums text-lt-accent">{gbp(activeView === "cash" ? month.cashPlannedPence : month.levyPlannedPence)}</strong>
       </div>
-      <div className="min-w-0 self-center">
+      <div className="lt-finance-readout-item">
         <p className="text-xs leading-4 text-lt-muted">{activeView === "cash" ? "Extra employer cash" : "Levy reduction"}</p>
-        <strong className="mt-1 block break-words text-sm font-semibold tabular-nums text-lt-ink">{gbp(activeView === "cash" ? month.cashDifferencePence : month.levyDifferencePence)}</strong>
+        <strong className="lt-finance-readout-value break-words text-sm font-semibold tabular-nums text-lt-ink">{gbp(activeView === "cash" ? month.cashDifferencePence : month.levyDifferencePence)}</strong>
       </div>
     </div> : null}
 

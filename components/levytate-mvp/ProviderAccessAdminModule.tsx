@@ -167,23 +167,23 @@ export function ProviderAccessAdminModule() {
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
           <form onSubmit={provision} className="grid content-start gap-4 rounded-2xl bg-[#f8fbfa] p-5 ring-1 ring-[#102c3d]/[0.06]">
             <div className="flex items-center gap-3"><UserPlus size={18} className="text-[#0b8e82]" aria-hidden="true" /><h3 className="font-semibold">Provision provider access</h3></div>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">
-              Canonical provider
-              <select required value={selectedProviderId} onChange={(event) => setSelectedProviderId(event.target.value)} className="h-11 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10">
+            <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65">
+              <span className="lt-field-label">Canonical provider</span>
+              <select required value={selectedProviderId} onChange={(event) => setSelectedProviderId(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none">
                 {providers.map((provider) => <option key={provider.providerId} value={provider.providerId}>{provider.providerName}{provider.status === "Active" ? "" : ` — ${provider.status}`}</option>)}
               </select>
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">
-              Display name
-              <input required maxLength={160} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" className="h-11 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
+            <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65">
+              <span className="lt-field-label">Display name</span>
+              <input required maxLength={160} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none" />
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">
-              Work email
-              <input required maxLength={254} type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10" />
+            <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65">
+              <span className="lt-field-label">Work email</span>
+              <input required maxLength={254} type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none" />
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">
-              Provider role
-              <select value={role} onChange={(event) => setRole(event.target.value as ProviderMembershipRole)} className="h-11 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10">
+            <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65">
+              <span className="lt-field-label">Provider role</span>
+              <select value={role} onChange={(event) => setRole(event.target.value as ProviderMembershipRole)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none">
                 {providerRoles.map((item) => <option key={item}>{item}</option>)}
               </select>
             </label>
@@ -263,9 +263,9 @@ function ProviderMembershipEditor({ membership, onChanged }: { membership: Provi
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${membership.authBindingStatus === "bound" ? "bg-[#e7f1fa] text-[#315f84]" : "bg-[#fff3dc] text-[#7a5818]"}`}>{membership.authBindingStatus === "bound" ? "Auth bound" : "First sign-in pending"}</span>
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label htmlFor={`${fieldId}-name`} className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">Display name<input id={`${fieldId}-name`} maxLength={160} value={displayName} onChange={(event) => setDisplayName(event.target.value)} disabled={!membership.active || busy} className="h-10 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10 disabled:opacity-55" /></label>
-        <label htmlFor={`${fieldId}-role`} className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/65">Role<select id={`${fieldId}-role`} value={role} onChange={(event) => setRole(event.target.value as ProviderMembershipRole)} disabled={!membership.active || busy} className="h-10 min-w-0 rounded-xl border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 text-sm font-medium text-[#102c3d] outline-none focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10 disabled:opacity-55">{providerRoles.map((item) => <option key={item}>{item}</option>)}</select></label>
+      <div className="lt-form-grid mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+        <label htmlFor={`${fieldId}-name`} className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65"><span className="lt-field-label">Display name</span><input id={`${fieldId}-name`} maxLength={160} value={displayName} onChange={(event) => setDisplayName(event.target.value)} disabled={!membership.active || busy} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none disabled:opacity-55" /></label>
+        <label htmlFor={`${fieldId}-role`} className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/65"><span className="lt-field-label">Role</span><select id={`${fieldId}-role`} value={role} onChange={(event) => setRole(event.target.value as ProviderMembershipRole)} disabled={!membership.active || busy} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none disabled:opacity-55">{providerRoles.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       <div aria-live="polite" aria-atomic="true">
         {message ? <p role="status" className="mt-3 text-xs font-semibold text-[#0b6f63]">{message}</p> : null}

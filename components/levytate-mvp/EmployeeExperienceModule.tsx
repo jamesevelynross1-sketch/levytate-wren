@@ -655,9 +655,9 @@ function DeclinedFeedback({ application }: { application: MvpApplication }) {
 
 function ReadonlyField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid gap-1.5 text-xs font-semibold text-lt-muted">
-      {label}
-      <div className="min-h-11 rounded-lg border border-[#102c3d]/[0.07] bg-[#f8fbfa] px-3 py-3 text-sm font-medium leading-5 text-lt-ink">
+    <div className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-lt-muted">
+      <span className="lt-field-label">{label}</span>
+      <div className="lt-field-control min-h-11 rounded-lg border border-lt-border bg-lt-soft px-3 py-2.5 text-sm font-medium leading-5 text-lt-ink">
         {value}
       </div>
     </div>
