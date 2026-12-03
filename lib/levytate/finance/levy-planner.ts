@@ -109,8 +109,12 @@ export function forecastLevy(input: PlannerInputs, includeCohorts = true) {
   // never treated as confirmed expiry or a decision-ready affordability forecast.
   const buckets: Bucket[] = input.openingFunds.map(f=>({...f,expiry:expiryMonth(f.receiptMonth)})).sort((a,b)=>a.receiptMonth.localeCompare(b.receiptMonth));
   // Spend known-age funding by its earliest expiry before unknown-aged funds.
-  // Consuming unknown-age funds first would overstate avoidable expiry.
+  // Across the August 2026 rule transition, a newer 12-month bucket can expire
+  // before an older 24-month bucket. Receipt order alone is not sufficient.
+  // Unknown-aged funding is always spent after known dated receipts.
+  const byExpiry=(a:Bucket,b:Bucket)=>(a.expiry??"9999-12").localeCompare(b.expiry??"9999-12")||a.receiptMonth.localeCompare(b.receiptMonth);
   if (openingUnaged) buckets.push({receiptMonth:"unknown",amountPence:openingUnaged,expiry:null});
+  buckets.sort(byExpiry);
   const payments = includeCohorts ? input.cohorts.flatMap(cohortPayments) : [];
   const balance = () => buckets.reduce((n,b)=>n+b.amountPence,0);
   function consume(amount:number) {
@@ -126,6 +130,7 @@ export function forecastLevy(input: PlannerInputs, includeCohorts = true) {
   for (let i=1;i<=input.horizon;i++) {
     const month=addMonths(input.openingMonth,i), opening=balance(), receipts=input.monthlyReceiptsPence;
     buckets.push({receiptMonth:month,expiry:expiryMonth(month),amountPence:receipts});
+    buckets.sort(byExpiry);
     const transfersDue=i<=input.transferMonths?input.monthlyTransferPence:0;
     const existingDue=i<=input.existingMonths?input.monthlyExistingPence:0;
     const transferUsed=consume(transfersDue), existingUsed=consume(existingDue);

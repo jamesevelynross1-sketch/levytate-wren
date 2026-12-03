@@ -205,15 +205,16 @@ const moduleCopy: Record<ModuleName, string> = {
   Support: "Safe platform support and audit context without employer operational data.",
 };
 
-export function LevyTateMvpApp({ initialWorkspace, persistLocal = false, initialManagerDirectReportDetail = null }: {
+export function LevyTateMvpApp({ initialWorkspace, persistLocal = false, initialManagerDirectReportDetail = null, enableSalesDemoFinance = false }: {
   initialWorkspace?: LevyTateWorkspaceBootstrap | null;
   persistLocal?: boolean;
   initialManagerDirectReportDetail?: ManagerDirectReportLearnerDetail | null;
+  enableSalesDemoFinance?: boolean;
 }) {
-  return <LevyTateStandardsProvider demoMode={persistLocal}><MvpWorkspaceProvider initialWorkspace={initialWorkspace} persistLocal={persistLocal}><MvpAppShell initialManagerDirectReportDetail={initialManagerDirectReportDetail} /></MvpWorkspaceProvider></LevyTateStandardsProvider>;
+  return <LevyTateStandardsProvider demoMode={persistLocal}><MvpWorkspaceProvider initialWorkspace={initialWorkspace} persistLocal={persistLocal}><MvpAppShell initialManagerDirectReportDetail={initialManagerDirectReportDetail} enableSalesDemoFinance={enableSalesDemoFinance} /></MvpWorkspaceProvider></LevyTateStandardsProvider>;
 }
 
-function MvpAppShell({ initialManagerDirectReportDetail }: { initialManagerDirectReportDetail: ManagerDirectReportLearnerDetail | null }) {
+function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance }: { initialManagerDirectReportDetail: ManagerDirectReportLearnerDetail | null; enableSalesDemoFinance: boolean }) {
   const { data, meta, hydrated } = useMvpWorkspace();
   const [activeModule, setActiveModule] = useState<ModuleName>(initialManagerDirectReportDetail ? "My Team" : "Home");
   const employerSetup = useEmployerSetupProgress(activeModule === "Home");
@@ -725,7 +726,7 @@ function MvpAppShell({ initialManagerDirectReportDetail }: { initialManagerDirec
             {activeModule === "Marketplace" ? <ProvidersModule onRequest={openRequest} /> : null}
             {activeModule === "Insights" ? <EmployerInsightsModule view="overview" /> : null}
             {activeModule === "Workforce Development" ? <EmployerInsightsModule view="workforce" /> : null}
-            {activeModule === "Finance" ? <LevyFinanceModule organisationId={meta?.organisationId ?? "local-demo"} demoMode={meta?.storageMode !== "supabase"} /> : null}
+            {activeModule === "Finance" ? <LevyFinanceModule organisationId={meta?.organisationId ?? "local-demo"} demoMode={meta?.storageMode !== "supabase"} enableSalesDemoFinance={enableSalesDemoFinance} /> : null}
             {activeModule === "Programmes" ? <ProvidersModule /> : null}
             {activeModule === "Reports" ? <ReportsModule /> : null}
             {activeModule === "Support" ? <PlatformAdminSupportContextModule /> : null}

@@ -33,6 +33,16 @@ describe("England levy planner policy and arithmetic",()=>{
     const input={...base,openingPence:100000,openingFunds:[{receiptMonth:"2024-08",amountPence:100000}],monthlyExistingPence:40000,existingMonths:1,monthlyTransferPence:50000,transferMonths:1};
     const row=forecastLevy(input).rows[0];expect(row.levyUsed).toBe(90000);expect(row.expired).toBe(10000);expect(row.closing).toBe(0);
   });
+  it("spends the earliest-expiring receipt across the 2026 transition",()=>{
+    const plan={...base,openingPence:100000,
+      openingFunds:[{receiptMonth:"2025-11",amountPence:100000}],
+      monthlyReceiptsPence:100000,monthlyExistingPence:100000,existingMonths:1};
+    const result=forecastLevy(plan);
+    expect(result.rows.find(row=>row.month==="2027-08")?.expired).toBe(0);
+    expect(result.rows.find(row=>row.month==="2027-09")?.expired).toBe(100000);
+    expect(result.rows.find(row=>row.month==="2027-11")?.expired).toBe(100000);
+    result.rows.forEach(row=>expect(row.closing).toBe(row.opening+row.receipts-row.levyUsed-row.expired));
+  });
   it("applies 25% or zero to eligible shortfalls, never the full price",()=>{
     const c={...cohort,learners:1,pricePence:120000,bandPence:120000};
     const full=forecastLevy({...base,cohorts:[c]});expect(full.proposedCash).toBe(30000);

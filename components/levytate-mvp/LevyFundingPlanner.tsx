@@ -10,6 +10,7 @@ import { formatGbp, monthLabel } from "@/lib/levytate/finance/calculations";
 import type { LevyFinanceSummary } from "@/lib/levytate/finance/types";
 import { addMonths, cohortEligibility, expiryMonth, forecastLevy, fundingRuleVersion, fundingSources, validatePlanner, type PlannedCohort, type PlannerInputs } from "@/lib/levytate/finance/levy-planner";
 import { initialPlanFromEvidence, reconcileImportedEvidence, applyLatestDasEvidence } from "@/lib/levytate/finance/levy-planner-evidence";
+import { makeFinanceSalesDemo, type FinanceDemoKind, type FinanceDemoPreset } from "@/lib/levytate/finance/sales-demo-scenario";
 
 const fieldClass="lt-control h-11 w-full min-w-0 px-3 text-sm focus:outline-none";
 const panelClass="lt-panel p-4 sm:p-5";
@@ -27,14 +28,17 @@ function Metric({label,value,copy,tone=false,primary=false}:{label:string;value:
 function download(name:string,content:string,type:string){const url=URL.createObjectURL(new Blob([content],{type}));const anchor=document.createElement("a");anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 type SavedScenario={id:string;name:string;input:PlannerInputs};
 
-export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,uploadDisabled=false,dataMessage,refreshing=false,illustrative=false}:{summary:LevyFinanceSummary;actuals?:ReactNode;importPanel?:ReactNode;onChooseFile?:(file?:File)=>void;uploadDisabled?:boolean;dataMessage?:string;refreshing?:boolean;illustrative?:boolean}) {
+export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,uploadDisabled=false,dataMessage,refreshing=false,illustrative=false,salesDemoKey=null}:{summary:LevyFinanceSummary;actuals?:ReactNode;importPanel?:ReactNode;onChooseFile?:(file?:File)=>void;uploadDisabled?:boolean;dataMessage?:string;refreshing?:boolean;illustrative?:boolean;salesDemoKey?:FinanceDemoKind|null}) {
   const {data}=useMvpWorkspace();
   const {selectableStandards:standards,loading:standardsLoading}=useLevyTateStandards();
-  const [plan,setPlan]=useState<PlannerInputs>(()=>initialPlanFromEvidence(summary,todayMonth()));
+  const [plan,setPlan]=useState<PlannerInputs>(()=>salesDemoKey?makeFinanceSalesDemo(salesDemoKey,"investment").input:initialPlanFromEvidence(summary,todayMonth()));
   const planWasEdited=useRef(false);
+  const demoCustomised=useRef(false);
+  const [demoLoaded,setDemoLoaded]=useState(Boolean(salesDemoKey));
+  const [demoPreset,setDemoPreset]=useState<FinanceDemoPreset>("investment");
   const [editor,setEditor]=useState<PlannedCohort|null>(null);
   const [search,setSearch]=useState("");
-  const [scenarioName,setScenarioName]=useState("Investment plan");
+  const [scenarioName,setScenarioName]=useState(salesDemoKey?"Targeted investment · DEMO":"Investment plan");
   const [saved,setSaved]=useState<SavedScenario[]>([]);
   const [message,setMessage]=useState("");
   const [confirmedOpening,setConfirmedOpening]=useState(false);
@@ -63,6 +67,7 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
     setConfirmedCommitments(false);
     const hasEdits=planWasEdited.current;
     if(!hasEdits){
+      setDemoLoaded(false);
       setPlan(previous=>reconcileImportedEvidence(previous,summary,todayMonth(),false).plan);
       setReviewedEvidence(evidenceKey);
       setMessage("Imported DAS figures are now the forecast starting point. Review the historic balance, future receipts and commitments before relying on the outlook.");
@@ -74,8 +79,39 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
   const approvedApplications=data?.applications?.filter(a=>a.status==="Approved for Enrolment").length??null;
   const patch=(change:Partial<PlannerInputs>)=>{
     planWasEdited.current=true;
+    demoCustomised.current=true;
     setPlan(p=>({...p,...change}));
   };
+  function chooseSalesDemo(preset:FinanceDemoPreset) {
+    if(!salesDemoKey)return;
+    if((editor||demoCustomised.current)&&!window.confirm("Replace your current planning changes with a fictional presentation scenario? No DAS transactions will be changed."))return;
+    const demo=makeFinanceSalesDemo(salesDemoKey,preset);
+    planWasEdited.current=true;
+    demoCustomised.current=false;
+    setPlan(demo.input);
+    setScenarioName(demo.name+" · DEMO");
+    setDemoPreset(preset);
+    setDemoLoaded(true);
+    setEditor(null);
+    setSearch("");
+    setConfirmedOpening(false);
+    setConfirmedCommitments(false);
+    setReviewedEvidence(evidenceKey);
+    setMessage("Fictional planning assumptions loaded. Explore the chart, adjust a cohort or save the example. Uploaded DAS history is unchanged.");
+  }
+  function clearSalesDemo() {
+    if((editor||demoCustomised.current)&&!window.confirm("Discard your planning edits and return to the uploaded DAS defaults?"))return;
+    planWasEdited.current=true;
+    demoCustomised.current=false;
+    setPlan(initialPlanFromEvidence(summary,todayMonth()));
+    setDemoLoaded(false);
+    setEditor(null);
+    setScenarioName("Investment plan");
+    setConfirmedOpening(false);
+    setConfirmedCommitments(false);
+    setReviewedEvidence(evidenceKey);
+    setMessage("Demo assumptions cleared. The original imported DAS transactions and balance have not changed.");
+  }
   function applyImportedDasEvidence(){
     if(editor){
       setMessage("Finish or cancel the unsaved cohort edit before updating forecast evidence.");
@@ -83,6 +119,8 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
     }
     if(plan.openingFunds.length&&!window.confirm("Replace the opening balance and clear the existing fund-age entries? Existing cohorts and commitments will be kept."))return;
     planWasEdited.current=true;
+    demoCustomised.current=false;
+    setDemoLoaded(false);
     setPlan(previous=>applyLatestDasEvidence(previous,summary,todayMonth()));
     setConfirmedOpening(false);
     setConfirmedCommitments(false);
@@ -131,7 +169,7 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
     try {
       if (!file.name.toLowerCase().endsWith(".json") || file.size>512*1024) throw new Error("Choose a LevyTate plan JSON file under 512 KB.");
       const next=decodePlannerFile(JSON.parse(await file.text()));
-      if(editor&&!window.confirm("Discard the unsaved cohort edit?"))return;planWasEdited.current=true;setPlan(next.plan);setScenarioName(next.scenarioName);setConfirmedOpening(false);setConfirmedCommitments(false);setReviewedEvidence(evidenceKey);setEditor(null);setMessage(next.convertedPrivateCohorts ? `${next.convertedPrivateCohorts} legacy private-budget cohort(s) converted into unconfirmed levy scenarios. Review their standards and bands before using the plan.` : "Plan loaded. Reconfirm the opening balance, funding evidence and commitments before using it.");
+      if(editor&&!window.confirm("Discard the unsaved cohort edit?"))return;planWasEdited.current=true;demoCustomised.current=false;setDemoLoaded(false);setPlan(next.plan);setScenarioName(next.scenarioName);setConfirmedOpening(false);setConfirmedCommitments(false);setReviewedEvidence(evidenceKey);setEditor(null);setMessage(next.convertedPrivateCohorts ? `${next.convertedPrivateCohorts} legacy private-budget cohort(s) converted into unconfirmed levy scenarios. Review their standards and bands before using the plan.` : "Plan loaded. Reconfirm the opening balance, funding evidence and commitments before using it.");
     } catch(error){setMessage(error instanceof Error?error.message:"The plan could not be read.");}
   }
   function exportForecast(){if(editor||!result||!baseline)return;const header="Month,Opening balance GBP,Levy receipts GBP,Existing due GBP,Transfers due GBP,Unfunded transfers GBP,Proposed due GBP,Levy used GBP,Modelled expiry GBP,Existing employer cash GBP,Proposed employer cash GBP,Closing balance GBP,Baseline closing GBP,Unknown age GBP";const lines=result.rows.map((r,i)=>[r.month,...[r.opening,r.receipts,r.existingDue,r.transfersDue,r.transfersUnfunded,r.proposedDue,r.levyUsed,r.expired,r.existingCash,r.proposedCash,r.closing,baseline.rows[i].closing,r.unaged].map(v=>(v/100).toFixed(2))].join(","));download("levytate-forecast.csv",[header,...lines].join("\n"),"text/csv;charset=utf-8");}
@@ -156,7 +194,7 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
   const forecastEnd=result?.rows.at(-1)?.month;
   const existingDue=result?.rows.reduce((total,row)=>total+row.existingDue+row.transfersDue,0);
   const evidenceDate=asOf?new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(asOf)):null;
-  const evidenceStatus=evidenceChanged?"New evidence to review":actualBalance===undefined?"Opening balance needed":unaged>0?"Expiry unknown · add fund ages":!confirmedOpening||!confirmedCommitments?"Review forecast inputs":"Forecast inputs reviewed";
+  const evidenceStatus=evidenceChanged?"New evidence to review":demoLoaded?"Illustrative assumptions · not verified":actualBalance===undefined?"Opening balance needed":unaged>0?"Expiry unknown · add fund ages":!confirmedOpening||!confirmedCommitments?"Review forecast inputs":"Forecast inputs reviewed";
   return <div className="lt-finance-frame grid min-w-0 gap-3" data-testid="levy-funding-planner">
     <section className="lt-finance-toolbar">
       <div className="min-w-0"><h2 className="text-lg font-semibold tracking-tight">Plan your next investment</h2><p className="mt-0.5 text-xs text-lt-muted">Your levy position, commitments and proposed starts, together.</p></div>
@@ -167,11 +205,28 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
         <button type="button" onClick={newCohort} disabled={Boolean(editor)||plan.cohorts.length>=50} className={buttonClass}><Plus size={16} aria-hidden="true"/> Plan a cohort</button>
       </div>
     </section>
+    {salesDemoKey?<section data-testid="finance-demo-walkthrough" className="lt-finance-demo-workspace rounded-xl border border-[#159b8f]/25 bg-[#f3f9f6] p-3 sm:p-4" aria-label="Fictional DAS demonstration scenarios">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[.12em] text-lt-accent">Fictional prospect demonstration</p>
+          <h3 className="mt-1 text-sm font-semibold text-lt-ink">What would happen if we invested more of our levy?</h3>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-lt-secondary">The uploaded mock DAS transaction history stays unchanged. Fund ages, future receipts, existing commitments, transfers and new starts below are illustrative planning assumptions — not reconciled DAS or approved enrolments.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Demonstration scenario">
+          {([["expiry","Funding at risk"],["investment","Targeted starts"],["stretch","Scale-up stress test"]] as const).map(([preset,label])=>
+            <button type="button" key={preset} aria-pressed={demoLoaded&&demoPreset===preset&&!demoCustomised.current}
+              onClick={()=>chooseSalesDemo(preset)} className={"min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors "+(demoLoaded&&demoPreset===preset&&!demoCustomised.current?"border-[#1f786c] bg-[#173a46] text-white":"border-[#cdded5] bg-white text-[#2b4a50] hover:border-[#159b8f]")}>{label}</button>
+          )}
+          {demoLoaded?<button type="button" onClick={clearSalesDemo} className="min-h-10 rounded-lg px-3 text-xs font-semibold text-lt-muted hover:bg-white">Clear demo</button>:null}
+        </div>
+      </div>
+      {demoLoaded?<p role="status" data-testid="finance-demo-active" className="mt-3 border-t border-[#d4e9dc] pt-2 text-xs font-semibold text-[#11695f]">Illustrative scenario · {demoPreset==="expiry"?"no proposed starts":demoPreset==="investment"?"two proposed cohorts":"deliberate high-volume stress test"} · all future values are assumptions. No provider or learner eligibility has been verified.</p>:null}
+    </section>:null}
     {refreshing?<p role="status" className="text-xs text-lt-muted">Refreshing DAS evidence. Showing the last loaded values.</p>:null}
     {dataMessage&&!importPanel?<p role="alert" className="rounded-lg border border-[#ad344e]/20 bg-[#fff2f4] p-3 text-xs text-lt-risk">{dataMessage}</p>:null}
     {importPanel?<section aria-label="DAS import preview" className="min-w-0">{importPanel}</section>:null}
     <section className="lt-finance-metrics" aria-label="Levy position and planning summary" data-testid="finance-summary">
-      <Metric label="Latest DAS balance" value={actualBalance===undefined?"Not available":gbp(actualBalance)} copy={evidenceDate?`${summary.currentBalance.source==="manual"?"Manually confirmed":"Reported"} · ${evidenceDate}`:hasImportedTransactions?"Confirm the opening balance":"Import DAS evidence to begin"} primary/>
+      <Metric label="Latest DAS balance" value={actualBalance===undefined?"Not available":gbp(actualBalance)} copy={evidenceDate?`${salesDemoKey?"Mock DAS":summary.currentBalance.source==="manual"?"Manually confirmed":"Reported"} · ${evidenceDate}`:hasImportedTransactions?"Confirm the opening balance":"Import DAS evidence to begin"} primary/>
       <Metric label="Projected balance" value={result?gbp(result.closing):"—"} copy={forecastEnd?`Forecast · ${monthLabel(forecastEnd)}`:"Check forecast assumptions"}/>
       <Metric label="Modelled future expiry" value={unaged>0?"Unknown":result?gbp(result.expiry):"—"} copy={unaged>0?"Add the ages of opening funds":`Forecast · next ${plan.horizon} months`} tone={Boolean(result?.expiry)&&unaged<=0}/>
       <Metric label="Employer contribution" value={result?gbp(result.cash):"—"} copy={`Co-investment / above band · ${plan.horizon}m`} tone={Boolean(result?.cash)}/>
@@ -180,11 +235,11 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
     </section>
     <details className="lt-finance-evidence" data-testid="finance-evidence-status">
       <summary className="lt-finance-evidence-summary">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><Database size={15} className="shrink-0 text-lt-accent" aria-hidden="true"/><strong>{illustrative?"Illustrative DAS data":asOf?"DAS evidence":hasImportedTransactions?"DAS transactions":"No DAS evidence yet"}</strong><span>{evidenceDate?`${stale?"Historical · ":""}${evidenceDate}`:summary.latestMonth?`Transactions through ${monthLabel(summary.latestMonth)}`:"Upload transactions to establish your starting point"}</span>{summary.unknownTransactions.length?<span className="font-semibold text-lt-warning">· {summary.unknownTransactions.length} unclassified rows</span>:null}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><Database size={15} className="shrink-0 text-lt-accent" aria-hidden="true"/><strong>{illustrative||salesDemoKey?"Fictional DAS history":asOf?"DAS evidence":hasImportedTransactions?"DAS transactions":"No DAS evidence yet"}</strong><span>{evidenceDate?`${stale?"Historical · ":""}${evidenceDate}`:summary.latestMonth?`Transactions through ${monthLabel(summary.latestMonth)}`:"Upload transactions to establish your starting point"}</span>{summary.unknownTransactions.length?<span className="font-semibold text-lt-warning">· {summary.unknownTransactions.length} unclassified rows</span>:null}</span>
         <span className="flex shrink-0 items-center gap-2 font-semibold text-lt-warning">{evidenceStatus}<ChevronDown size={15} aria-hidden="true"/></span>
       </summary>
       <div className="lt-finance-evidence-detail">
-        <div className="min-w-0 flex-1"><p className="font-semibold">Planning estimates · {evidenceChanged?"New DAS evidence needs review":!confirmedOpening||!confirmedCommitments?"Review assumptions":unaged>0?"Fund ages incomplete":"Review before committing"}</p><p className="mt-1 text-lt-muted">
+        <div className="min-w-0 flex-1"><p className="font-semibold">Planning estimates · {demoLoaded?"Fictional fund ages and future payments — not verified":evidenceChanged?"New DAS evidence needs review":!confirmedOpening||!confirmedCommitments?"Review assumptions":unaged>0?"Fund ages incomplete":"Review before committing"}</p><p className="mt-1 text-lt-muted">
           {evidenceChanged?"New DAS evidence is available; your custom plan still uses its previous assumptions. ":stale?"The imported DAS balance is historical, not a live balance. ":""}
           {asOf?`Forecast starts from ${gbp(plan.openingPence)} in ${monthLabel(plan.openingMonth)}; latest source balance recorded ${asOf}. `:"No recorded DAS opening balance is available. "}
           {unaged>0?`${gbp(unaged)} of opening funds have no confirmed age; future expiry cannot be reliably calculated. `:""}
@@ -238,7 +293,7 @@ export function LevyFundingPlanner({summary,actuals,importPanel,onChooseFile,upl
       <section className="border-t border-[#102c3d]/[0.07] py-4"><h3 className="text-lg font-semibold">Existing commitments and transfers</h3><p className="mt-1 text-xs leading-5 text-lt-muted">{liveLearners===null?"Workspace learner counts unavailable.":`Workspace contains ${liveLearners} active learner records and ${approvedApplications} approved applications.`} The initial commitment assumption is recent imported apprenticeship spend, not a sum of outstanding provider invoices. Confirm or replace it; do not include proposed cohorts twice.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><MoneyField label="Existing monthly eligible payments (£)" value={plan.monthlyExistingPence} onChange={v=>{patch({monthlyExistingPence:v});setConfirmedCommitments(false);}}/><NumberField label="Months existing payments continue" value={plan.existingMonths} min={0} max={48} onChange={v=>{patch({existingMonths:v});setConfirmedCommitments(false);}}/><Field label="Existing shortfall cash rate assumption"><select className={fieldClass} value={plan.existingShortfallRate} onChange={e=>{patch({existingShortfallRate:Number(e.target.value) as PlannerInputs["existingShortfallRate"]});setConfirmedCommitments(false);}}><option value={0}>0% — eligible waiver</option><option value={5}>5% — legacy starts estimate</option><option value={25}>25% — new adult starts estimate</option></select></Field><MoneyField label="Outgoing monthly transfer commitments (£)" value={plan.monthlyTransferPence} onChange={v=>{patch({monthlyTransferPence:v});setConfirmedCommitments(false);}}/><NumberField label="Months transfers continue" value={plan.transferMonths} min={0} max={48} onChange={v=>{patch({transferMonths:v});setConfirmedCommitments(false);}}/></div><p className="mt-3 text-xs leading-5 text-lt-muted">Transfers are paid before own apprenticeships. Annual transfer allowance, receiving-employer liability and mixed legacy co-investment rates require separate reconciliation. No incoming transfers are assumed.</p><label className="mt-4 flex gap-2 text-xs font-semibold"><input type="checkbox" checked={confirmedCommitments&&!evidenceChanged} onChange={e=>setConfirmedCommitments(e.target.checked)}/> I have reviewed existing payment and transfer assumptions.</label></section>
 
     </div>:null}</section>
-    <details ref={scenarioRef} className={panelClass+" scroll-mt-24"}><summary className="lt-disclosure cursor-pointer text-sm font-semibold">Saved scenarios &amp; exports {saved.length?`(${saved.length})`:""}</summary><div className="mt-3"><p className="mt-1 text-xs leading-5 text-lt-muted">Save alternatives for this Finance session. Download and reload a plan file for later work; plans are not yet saved to the organisation database.</p><div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Scenario name"><input className={fieldClass} value={scenarioName} maxLength={100} onChange={e=>setScenarioName(e.target.value)}/></Field><button type="button" className={buttonClass} disabled={!!editor||!!errors.length||!scenarioName.trim()||saved.length>=20} onClick={saveScenario}>Save session scenario</button><button type="button" className={subtleClass} disabled={!!editor||!!errors.length} onClick={()=>download("levytate-plan.json",JSON.stringify({ruleVersion:fundingRuleVersion,scenarioName,plan},null,2),"application/json")}><Download size={14}/> Export plan</button><label className={subtleClass+" cursor-pointer"}>Load plan file<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value="";void importPlan(file);}}/></label></div>{message?<p role="status" className="mt-2 text-xs text-lt-accent">{message}</p>:null}<div className="mt-4 grid gap-2">{saved.map(s=>{const f=forecastLevy(s.input);return <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8fbfa] p-3 text-xs"><div><p className="font-semibold">{s.name}</p><p className="mt-1">Closing {gbp(f.closing)} · Modelled expiry {gbp(f.expiry)} · Cash {gbp(f.cash)}</p></div><div className="flex gap-2"><button type="button" className={subtleClass} onClick={()=>{if(editor&&!window.confirm("Discard the unsaved cohort edit?"))return;planWasEdited.current=true;setPlan(structuredClone(s.input));setScenarioName(s.name);setConfirmedOpening(false);setConfirmedCommitments(false);setReviewedEvidence(evidenceKey);setEditor(null);}}>Load</button><button type="button" aria-label="Remove scenario" className={subtleClass} onClick={()=>setSaved(a=>a.filter(x=>x.id!==s.id))}><Trash2 size={14}/></button></div></div>;})}</div></div></details>
+    <details ref={scenarioRef} className={panelClass+" scroll-mt-24"}><summary className="lt-disclosure cursor-pointer text-sm font-semibold">Saved scenarios &amp; exports {saved.length?`(${saved.length})`:""}</summary><div className="mt-3"><p className="mt-1 text-xs leading-5 text-lt-muted">Save alternatives for this Finance session. Download and reload a plan file for later work; plans are not yet saved to the organisation database.</p><div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Scenario name"><input className={fieldClass} value={scenarioName} maxLength={100} onChange={e=>setScenarioName(e.target.value)}/></Field><button type="button" className={buttonClass} disabled={!!editor||!!errors.length||!scenarioName.trim()||saved.length>=20} onClick={saveScenario}>Save session scenario</button><button type="button" className={subtleClass} disabled={!!editor||!!errors.length} onClick={()=>download("levytate-plan.json",JSON.stringify({ruleVersion:fundingRuleVersion,scenarioName,plan},null,2),"application/json")}><Download size={14}/> Export plan</button><label className={subtleClass+" cursor-pointer"}>Load plan file<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value="";void importPlan(file);}}/></label></div>{message?<p role="status" className="mt-2 text-xs text-lt-accent">{message}</p>:null}<div className="mt-4 grid gap-2">{saved.map(s=>{const f=forecastLevy(s.input);return <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8fbfa] p-3 text-xs"><div><p className="font-semibold">{s.name}</p><p className="mt-1">Closing {gbp(f.closing)} · Modelled expiry {gbp(f.expiry)} · Cash {gbp(f.cash)}</p></div><div className="flex gap-2"><button type="button" className={subtleClass} onClick={()=>{if(editor&&!window.confirm("Discard the unsaved cohort edit?"))return;planWasEdited.current=true;setPlan(structuredClone(s.input));setDemoLoaded(false);demoCustomised.current=false;setScenarioName(s.name);setConfirmedOpening(false);setConfirmedCommitments(false);setReviewedEvidence(evidenceKey);setEditor(null);}}>Load</button><button type="button" aria-label="Remove scenario" className={subtleClass} onClick={()=>setSaved(a=>a.filter(x=>x.id!==s.id))}><Trash2 size={14}/></button></div></div>;})}</div></div></details>
 
     {actuals?<details ref={historyRef} className={panelClass+" scroll-mt-24"} data-testid="historical-das-evidence"><summary className="lt-disclosure cursor-pointer text-sm font-semibold">DAS reporting &amp; transaction history <span className="ml-2 text-xs font-normal text-lt-muted">{summary.latestMonth?monthLabel(summary.latestMonth):"No import yet"}</span></summary><div className="mt-4">{actuals}</div></details>:null}
     <details className={panelClass}><summary className="lt-disclosure cursor-pointer text-sm font-semibold">Funding rules and calculation method</summary><div className="mt-3 grid gap-2 text-xs leading-5 text-lt-muted"><p><CalendarDays size={14} className="mr-1 inline"/> England levy payer model · {fundingRuleVersion}.</p><p>Monthly payment model: 80% of eligible price over training, 20% at completion, one-month payment lag assumption, FIFO use before expiry in each month. Negotiated amounts above the funding band are shown as separate employer contributions and estimated across training months. No VAT, payroll costs, incentives, units or individual ILR adjustments included.</p><p>Use separate cohorts for different ages, start dates, negotiated prices and eligibility circumstances. Verify all eligibility with providers and the applicable rules; standards withdrawn from government funding are excluded from this levy forecast. Future starts after July 2027 are provisional.</p>{Object.entries(fundingSources).map(([key,url])=><a key={key} href={url} target="_blank" rel="noreferrer" className="font-semibold text-lt-accent underline">{key==="policy"?"Apprenticeship funding policy":key==="technical"?"Technical funding guide":key==="reforms"?"Growth and Skills Levy reforms":"2026/27 funding rules"}</a>)}</div></details>

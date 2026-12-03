@@ -13,6 +13,7 @@ import { decodeFinanceReadResponse } from "@/lib/levytate/client-employer-module
 import { calculateLevyFinance, financeReportingPeriod, formatGbp, monthLabel } from "@/lib/levytate/finance/calculations";
 import { financeUploadMaxBytes, mergeFinanceTransactions, parseDasCsv, sanitiseFinanceFileName } from "@/lib/levytate/finance/das-import";
 import { createIllustrativeFinanceFixture } from "@/lib/levytate/finance/fixtures";
+import { recogniseFinanceDemo } from "@/lib/levytate/finance/sales-demo-scenario";
 import { persistFinanceState, readFinanceState } from "@/lib/levytate/finance/storage";
 import type { DasColumnKey, DasColumnMapping, DasImportResult, LevyFinanceState } from "@/lib/levytate/finance/types";
 
@@ -22,7 +23,7 @@ const mappingFields: Array<{ key: DasColumnKey; label: string; required?: boolea
   { key: "provider", label: "Optional provider" }, { key: "learner", label: "Optional learner" }, { key: "programme", label: "Optional programme" },
 ];
 
-export function LevyFinanceModule({ organisationId, demoMode }: { organisationId: string; demoMode: boolean }) {
+export function LevyFinanceModule({ organisationId, demoMode, enableSalesDemoFinance = false }: { organisationId: string; demoMode: boolean; enableSalesDemoFinance?: boolean }) {
   const [state, setState] = useState<LevyFinanceState | null>(null);
   const [range, setRange] = useState<6 | 12 | 24 | "all">(12);
   const [upload, setUpload] = useState<{ fileName: string; csv: string; result: DasImportResult; mapping: DasColumnMapping } | null>(null);
@@ -57,6 +58,7 @@ export function LevyFinanceModule({ organisationId, demoMode }: { organisationId
   }, [demoMode, organisationId, reload]);
 
   const summary = useMemo(() => state ? calculateLevyFinance(state) : null, [state]);
+  const salesDemoKey = enableSalesDemoFinance && !demoMode && state && summary ? recogniseFinanceDemo(organisationId, state, summary) : null;
   const visibleMonths = summary ? (range === "all" ? summary.monthly : summary.monthly.slice(-range)) : [];
 
   function save(next: LevyFinanceState) {
@@ -165,7 +167,7 @@ export function LevyFinanceModule({ organisationId, demoMode }: { organisationId
     {summary.unknownTransactions.length ? <section className="border border-[#e6b74a]/[0.25] bg-[#fffaf0] p-5"><div className="flex items-center gap-2"><AlertTriangle size={17} className="text-[#9a6a00]" /><h2 className="text-lg font-semibold">Needs review</h2></div><p className="mt-1 text-sm text-lt-muted">{summary.unknownTransactions.length} imported rows could not be classified and are excluded from category totals.</p><div className="mt-3 grid gap-2">{summary.unknownTransactions.slice(0, 8).map((item) => <div key={item.fingerprint} className="grid gap-1 border-t border-[#102c3d]/[0.07] pt-2 text-xs sm:grid-cols-[100px_1fr_auto]"><span>{item.transactionDate}</span><span>{item.description}</span><span className="font-semibold tabular-nums">{formatGbp(item.amountPence, true)}</span></div>)}</div></section> : null}
     {error ? <p className="text-sm font-semibold text-lt-risk">{error}</p> : null}
   </div></fieldset></div>;
-  return <LevyFundingPlanner summary={summary} {...shared} actuals={actuals} />;
+  return <LevyFundingPlanner summary={summary} {...shared} actuals={actuals} salesDemoKey={salesDemoKey} />;
 }
 
 function EmptyFinance({ onFile, error }: { onFile: (file?: File) => void; error: string }) { return <section className="grid min-h-[360px] place-items-center border border-[#102c3d]/[0.07] bg-white p-6 text-center"><div className="max-w-lg"><div className="mx-auto grid h-12 w-12 place-items-center bg-[#eaf5f1] text-lt-accent"><FileUp size={22} /></div><h2 className="mt-5 text-2xl font-semibold">Bring your DAS finance data into LevyTate</h2><p className="mt-3 text-sm leading-6 text-lt-muted">Upload the transaction history from your Apprenticeship Service account to calculate the monthly levy position. Imports are stored only in this organisation.</p><label className="mt-5 inline-flex min-h-11 cursor-pointer items-center bg-[#102c3d] px-5 text-sm font-semibold text-white">Upload DAS transactions<input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => void onFile(event.target.files?.[0])} /></label>{error ? <p className="mt-4 text-sm text-lt-risk">{error}</p> : null}</div></section>; }
