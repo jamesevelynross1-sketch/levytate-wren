@@ -26,9 +26,19 @@ The employer and provider shells use consistent page gutters and flexible conten
 
 The employer setup return panel renders once in the shell; its navigation regression test now explicitly verifies there is exactly one instance.
 
+At widths below 360 pixels, the employer header uses a smaller wordmark to preserve space between navigation, brand, notifications and the account control. Demo and prospect controls occupy a separate wrapping context strip. The primary sticky header keeps its 72-pixel height, so side navigation offsets remain stable.
+
+### Persistent account data at narrow widths
+
+The authenticated local browser check exposed an additional People-page overflow after the separately fetched account list finished loading. The employee modal remained aligned; long account email addresses expanded implicit grid columns in the page beneath it. The defect was reproduced with the actual account-access component and fictional UUID-shaped email addresses. Explicit bounded grid tracks now keep account cards within the panel, and the shared design system respects the existing `break-all` utility used for email and identity fields.
+
+The CI-shaped People fixture changed from a 339-pixel document inside a 305-pixel available viewport to matching 305-pixel widths. Both the six-field collapsed editor and the ten-field expanded editor then passed bounds and alignment checks at 320, 390, 768 and 1280 CSS-pixel frame widths. This also exercises the incomplete employer-setup state and populated account list, which the earlier fallback fixture did not contain.
+
 ### Regression checks
 
 `scripts/release-premium-visual-browser.mjs` adds geometry checks for employee-editor fields, finance quick inputs, finance metrics and planned-cohort fields. The field check selects the outer control wrapper before nested native controls, so composite searchable/tag controls are measured correctly. It compares controls within the same visual row rather than assuming all form labels occupy one line. Closed disclosure descendants are excluded from visible geometry measurements; the People editor is then explicitly expanded and checked again at each width. Numeric diagnostics and a failure screenshot distinguish field alignment issues from document overflow without logging field values.
+
+People checks wait for the account-access form to finish loading before measuring. The primary header also receives explicit rectangle-overlap and containment checks: a page can fit the viewport while its logo and buttons still overlap, so document width alone is insufficient.
 
 The provider browser acceptance harness has also been aligned with the established interface: authenticate to Overview, follow Record progress to Learners, then use the Programme note option. The former direct-delivery redirect and old heading expectations predated this visual pass. The revised harness retains the existing authentication, tenant isolation, submission, employer review and revocation assertions.
 
@@ -43,7 +53,7 @@ The provider browser acceptance harness has also been aligned with the establish
 | `git diff --check` | Passed |
 | Production build | Passed: exit 0; 115 pages generated |
 | `npm run typecheck`, pinned Node 22 / npm 11.6.2 | Passed: exit 0, after the completed production build |
-| New authenticated visual-geometry script | Added, but not executed against an authenticated deployment in this pass |
+| Authenticated local visual geometry | Included in the disposable local Core acceptance workflow; uses genuine local Auth sessions and fictional data. Final workflow results are attached to the released commit in GitHub Actions. |
 
 The existing skipped tests remain skipped; they are not counted as passed. Toolchain output included environment proxy warnings, with no test or lint failures.
 
@@ -64,6 +74,9 @@ The following results were observed in the browser by the coordinating implement
 | Provider handoffs | 320, 768, 1440 | Visual review and overflow checks passed |
 | Provider delivery | 320, 390, 768, 1280 | Visual review and overflow checks passed |
 | Employee add modal, including expanded editor at 1280 | 320, 390, 768, 1280 | Outer-field alignment and overflow checks passed |
+| People with persistent-account UI, long fictional email addresses and incomplete setup; collapsed and expanded employee editor | 320, 390, 768, 1280 | No document overflow; all 6 basic and 10 expanded controls bounded and aligned |
+| Primary header and context strip: ordinary, active demo, prospect, combined, expired demo and combined expired states | 320, 390, 640, 768, 1024, 1280 | All 36 combinations passed document fit, control containment and overlap checks; primary row remained 72 pixels high |
+| Prospect welcome dialog | 320 | Dialog panel remained within viewport; visual review completed |
 | Main workspace Applications, Learners, Marketplace, Settings, Insights Overview, Copilot and Guidance Centre | 320, 768, 1440 | Layout and overflow checks passed; Insights exercised the unavailable-source state |
 | Employee My Application and My Apprenticeship | 320, 768, 1440 | Layout and overflow checks passed |
 | Manager Home, My Team and Approvals | 320, 768, 1440 | Layout and overflow checks passed |

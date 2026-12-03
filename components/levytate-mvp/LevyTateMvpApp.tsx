@@ -573,12 +573,12 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
   return (
     <main data-testid="levytate-app-shell" className="levytate-workspace lt-design min-h-screen w-full min-w-0 bg-lt-canvas text-lt-ink">
       <header className="lt-topbar sticky top-0 z-40 backdrop-blur-xl">
-        <div className="lt-shell-topbar flex h-[4.5rem] items-center justify-between gap-3">
+        <div data-testid="workspace-primary-topbar" className="lt-shell-topbar flex h-[4.5rem] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button ref={mobileMenuButtonRef} type="button" onClick={() => setMobileMenuOpen(true)} aria-expanded={mobileMenuOpen} aria-controls="levytate-mobile-navigation" aria-label="Open navigation" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#102c3d]/[0.09] bg-white text-lt-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 lg:hidden">
               <Menu size={19} aria-hidden="true" />
             </button>
-            <LevyTateLogo className="shrink-0 [--levytate-logo-size:2.05rem] sm:[--levytate-logo-size:2.25rem]" />
+            <LevyTateLogo className="shrink-0 [--levytate-logo-size:2.05rem] max-[359px]:[--levytate-logo-size:1.65rem] sm:[--levytate-logo-size:2.25rem]" />
             <div className="hidden h-8 w-px bg-[#102c3d]/[0.09] sm:block" />
             <div className="hidden min-w-0 sm:block">
               <p data-testid="workspace-header-name" title={workspaceName} className="truncate text-sm font-semibold text-lt-ink">{workspaceName}</p>
@@ -589,8 +589,6 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {availableModules.some((module) => module.name === "Copilot") ? <button type="button" onClick={() => openModule("Copilot")} aria-label="Open full Copilot workspace" title="Open full Copilot workspace" className="hidden h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-lt-muted transition hover:bg-[#f3f7f4] hover:text-lt-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 sm:inline-flex"><Sparkles size={15} aria-hidden="true" />Copilot</button> : null}
             {notifications.length > 0 && availableModules.some((module) => module.name === "Home") ? <button type="button" onClick={() => openModule("Home")} aria-label={`${notifications.length} items need attention`} className="relative grid h-10 w-10 place-items-center rounded-xl text-lt-muted transition hover:bg-[#f3f7f4] hover:text-lt-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20"><BellRing size={17} aria-hidden="true" /><span className="absolute right-1 top-1 min-w-4 rounded-full bg-[#c95568] px-1 text-center text-[9px] font-bold leading-4 text-white">{notifications.length}</span></button> : null}
-            {meta?.prospectAccess?.status === "active" && meta.userRole === "Apprenticeship Lead" ? <ProspectGettingStarted access={meta.prospectAccess} onNavigate={navigateTo} /> : null}
-            {demoPerspective.state ? <DemoModeIndicator state={demoPerspective.state} /> : null}
             <div className="relative">
               <button ref={accountButtonRef} type="button" onClick={() => setAccountMenuOpen((open) => !open)} aria-expanded={accountMenuOpen} aria-haspopup="menu" aria-label="Open account menu" className="lt-account flex h-11 items-center gap-2 rounded-lg border bg-white px-2.5 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 sm:px-3">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#102c3d] text-white"><UserRound size={14} aria-hidden="true" /></span>
@@ -606,6 +604,13 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
           </div>
         </div>
       </header>
+
+      {(meta?.prospectAccess?.status === "active" && meta.userRole === "Apprenticeship Lead") || demoPerspective.state ? (
+        <div data-testid="workspace-context-strip" className="lt-shell-topbar flex min-w-0 flex-wrap items-center justify-end gap-2 border-b border-[#102c3d]/[0.07] bg-white/80 py-2.5">
+          {meta?.prospectAccess?.status === "active" && meta.userRole === "Apprenticeship Lead" ? <ProspectGettingStarted access={meta.prospectAccess} onNavigate={navigateTo} /> : null}
+          {demoPerspective.state ? <DemoModeIndicator state={demoPerspective.state} /> : null}
+        </div>
+      ) : null}
 
       {mobileMenuOpen ? <div className="fixed inset-0 z-50 lg:hidden"><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="absolute inset-0 bg-[#102c3d]/40 backdrop-blur-sm" /><aside ref={mobileDrawerRef} id="levytate-mobile-navigation" role="dialog" aria-modal="true" aria-labelledby="levytate-mobile-navigation-title" className="absolute inset-y-0 left-0 flex w-[min(88vw,22rem)] flex-col overflow-hidden bg-white shadow-[24px_0_80px_rgba(16,44,61,0.24)]">
         <div className="flex min-h-[4.5rem] items-center justify-between gap-3 border-b border-[#102c3d]/[0.08] px-4 py-3"><div className="min-w-0"><p id="levytate-mobile-navigation-title" className="break-words text-sm font-semibold">{workspaceName}</p><p className="text-xs text-lt-muted">Navigation</p></div><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lt-muted hover:bg-[#f4f8f5] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20"><X size={19} aria-hidden="true" /></button></div>

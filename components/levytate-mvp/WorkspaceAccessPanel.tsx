@@ -111,8 +111,8 @@ export function WorkspaceAccessPanel() {
         <div className="lt-form-field grid min-w-0 gap-1.5"><label htmlFor={`${formId}-role`} className="lt-field-label text-sm">Account role</label><select id={`${formId}-role`} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })} className="lt-control min-h-11 min-w-0 w-full px-3 text-sm">{roles.map((role) => <option key={role}>{role}</option>)}</select></div>
         <div className="lt-form-field grid min-w-0 gap-1.5"><span className="lt-field-label" aria-hidden="true" /><button type="submit" disabled={Boolean(busy)} className="lt-button lt-primary">{busy === "prepare" ? "Preparing…" : "Prepare account"}</button></div>
       </fieldset></form>
-      <div className="grid gap-3">{users.map((user) => <article key={user.id} className="grid gap-3 rounded-xl border p-4">
-        <div><p className="font-semibold">{user.displayName || user.email}</p><p className="break-all text-sm text-[#102c3d]/70">{user.email} · {user.role} · {user.active ? "Access active" : "Access inactive"}</p></div>
+      <div className="grid min-w-0 grid-cols-1 gap-3">{users.map((user) => <article key={user.id} className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border p-4">
+        <div className="min-w-0"><p className="break-words font-semibold">{user.displayName || user.email}</p><p className="break-all text-sm text-[#102c3d]/70">{user.email} · {user.role} · {user.active ? "Access active" : "Access inactive"}</p></div>
         <InvitationControls user={user} endpoint={endpoint} onChanged={changed} onError={setError} />
         {user.active || user.invitationStatus === "sending" ? <button type="button" disabled={Boolean(busy)} onClick={() => void revoke(user)} className="min-h-11 justify-self-start rounded-full px-4 text-xs font-semibold text-red-800 ring-1 ring-red-200">Revoke account access</button> : null}
       </article>)}</div>

@@ -40,6 +40,8 @@
 .lt-design :where(button,input,select,textarea,summary,option,optgroup,.font-sans,.font-serif,.font-mono,.display-heading) { font-family: var(--lt-font); }
 .lt-design :where(h1,h2,h3,h4) { font-family: var(--lt-font); letter-spacing: -.02em; }
 .lt-design :where(p,li,dt,dd,td,th) { word-break: normal; overflow-wrap: break-word; hyphens: none; }
+/* Identifier fields explicitly opt into breaking long emails and references. */
+.lt-design .break-all { word-break:break-all; }
 .lt-design :where(button,input,select,textarea,summary,a) { -webkit-tap-highlight-color: transparent; }
 .lt-design :where(button,input,select,textarea,summary,a):focus-visible {
   outline: 2px solid rgb(var(--lt-accent));

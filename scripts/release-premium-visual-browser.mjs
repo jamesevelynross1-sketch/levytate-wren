@@ -45,6 +45,109 @@ async function matrix({page,app,path,output,name,check,widths=[390,640,768,1280,
   await page.setViewportSize({width:1280,height:900});
   check("Visual "+name+": no document overflow at "+widths.join("/")+" CSS px",findings.every(item=>item.fit));
 }
+// Failure-only layout evidence. Never inspect text, input values, names, IDs,
+// links or HTML: selectors and numeric geometry are enough to locate overflow.
+async function documentOverflowGeometry(page){
+  return page.evaluate(()=>{
+    const viewport=document.documentElement.clientWidth;
+    const bounds=element=>{
+      const rect=element.getBoundingClientRect();
+      return Object.fromEntries(['left','right','top','bottom','width','height'].map(key=>[key,Math.round(rect[key]*100)/100]));
+    };
+    const describe=element=>{
+      const style=getComputedStyle(element);
+      return {
+        tag:element.localName,
+        class:element.getAttribute('class')?.slice(0,400)??'',
+        testid:element.getAttribute('data-testid')?.slice(0,120)??null,
+        rect:bounds(element),clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,
+        display:style.display,position:style.position,minWidth:style.minWidth,maxWidth:style.maxWidth,
+        overflowX:style.overflowX,overflowY:style.overflowY,
+        whiteSpace:style.whiteSpace,wordBreak:style.wordBreak,overflowWrap:style.overflowWrap,
+      };
+    };
+    const isPainted=element=>{
+      if(!element.getClientRects().length||element.closest('[hidden]'))return false;
+      const style=getComputedStyle(element);
+      if(style.visibility==='hidden'||style.visibility==='collapse')return false;
+      for(let ancestor=element;ancestor;ancestor=ancestor.parentElement){
+        const ancestorStyle=getComputedStyle(ancestor);
+        if(ancestorStyle.display==='none'||ancestorStyle.contentVisibility==='hidden'||Number(ancestorStyle.opacity)===0)return false;
+        if(ancestor===element||ancestor.localName!=='details'||ancestor.open)continue;
+        const summary=Array.from(ancestor.children).find(child=>child.localName==='summary');
+        if(!summary?.contains(element))return false;
+      }
+      return true;
+    };
+    const overflowing=[];
+    for(const element of document.body.querySelectorAll('*')){
+      if(!isPainted(element))continue;
+      const rect=element.getBoundingClientRect();
+      const outsideViewport=rect.left< -1||rect.right>viewport+1;
+      const widerContents=element.clientWidth>0&&element.scrollWidth>element.clientWidth+1;
+      if(!outsideViewport&&!widerContents)continue;
+      let depth=0,containment=null;
+      const parents=[];
+      for(let ancestor=element.parentElement;ancestor;ancestor=ancestor.parentElement){
+        depth++;
+        if(parents.length<3)parents.push(describe(ancestor));
+        const overflow=getComputedStyle(ancestor).overflowX;
+        if(!containment&&['auto','scroll','hidden','clip'].includes(overflow))containment=describe(ancestor);
+      }
+      overflowing.push({
+        ...describe(element),outsideViewport,widerContents,containment,parents,depth,
+        excess:Math.max(0,-rect.left,rect.right-viewport),
+      });
+    }
+    // Prioritise uncontained, physically over-wide descendants. Keep intentional
+    // scroll/clipping ancestry in the report, rather than treating it as a pass.
+    overflowing.sort((a,b)=>Number(Boolean(a.containment))-Number(Boolean(b.containment))||Number(b.outsideViewport)-Number(a.outsideViewport)||b.excess-a.excess||b.depth-a.depth);
+    return {
+      viewport,innerWidth:window.innerWidth,scrollX:window.scrollX,scrollY:window.scrollY,
+      document:describe(document.documentElement),body:describe(document.body),
+      totalCandidates:overflowing.length,
+      offenders:overflowing.slice(0,24),
+    };
+  });
+}
+// A header can fit the document while its brand and controls still collide.
+// Measure the primary row independently of optional status rows and menus.
+async function headerGeometry(scope){
+  return scope.evaluate(bar=>{
+    const bounds=element=>{
+      const rect=element.getBoundingClientRect();
+      return {left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,width:rect.width,height:rect.height};
+    };
+    const rendered=element=>{
+      if(!element.getClientRects().length||element.closest('[hidden],[role="menu"],[role="dialog"]'))return false;
+      const style=getComputedStyle(element);
+      if(style.visibility==='hidden'||style.visibility==='collapse')return false;
+      for(let ancestor=element;ancestor;ancestor=ancestor.parentElement){
+        const ancestorStyle=getComputedStyle(ancestor);
+        if(ancestorStyle.display==='none'||ancestorStyle.contentVisibility==='hidden'||Number(ancestorStyle.opacity)===0)return false;
+        if(ancestor===element||ancestor.localName!=='details'||ancestor.open)continue;
+        const summary=Array.from(ancestor.children).find(child=>child.localName==='summary');
+        if(!summary?.contains(element))return false;
+      }
+      const rect=element.getBoundingClientRect();
+      return rect.width>0&&rect.height>0;
+    };
+    const elements=Array.from(bar.querySelectorAll('button,[aria-label="LevyTate"]')).filter(rendered);
+    const frame=bounds(bar),surfaces=elements.map((element,index)=>({index,...bounds(element)}));
+    const outside=surfaces.filter(rect=>rect.left<frame.left||rect.right>frame.right||rect.top<frame.top||rect.bottom>frame.bottom).map(rect=>rect.index);
+    const overlaps=[];
+    for(let first=0;first<surfaces.length;first++)for(let second=first+1;second<surfaces.length;second++){
+      const a=surfaces[first],b=surfaces[second];
+      const width=Math.min(a.right,b.right)-Math.max(a.left,b.left),height=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+      if(width>0&&height>0)overlaps.push({first,second,width,height});
+    }
+    return {
+      frame,surfaces,outside,overlaps,
+      brands:elements.filter(element=>element.matches('[aria-label="LevyTate"]')).length,
+      buttons:elements.filter(element=>element.localName==='button').length,
+    };
+  });
+}
 // Check rendered geometry, not CSS class presence: a wrapped caption or a hint
 // must not move one input away from the other controls on the same visual row.
 async function fieldGeometry(scope){
@@ -122,6 +225,9 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     await page.getByTestId("levytate-app-shell").waitFor();
     await page.getByRole("heading",{name:label,exact:true,level:1}).waitFor();
     if(ready)await ready(page);
+    // People includes account access loaded separately from its page heading.
+    // Measure the completed layout, including long synthetic email addresses.
+    if(module==="People")await page.getByRole("form",{name:"Prepare individual account",exact:true}).waitFor({state:"visible"});
     await page.evaluate(()=>document.fonts.ready);
     return page;
   }
@@ -263,11 +369,21 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     for(const width of [320,390,768,1280]){
       const size=await layout(page,width,850);
       const fields=await fieldGeometry(dialog);
+      const header=await headerGeometry(page.getByTestId("workspace-primary-topbar"));
+      const clearHeader=header.brands===1&&header.buttons>=2&&header.outside.length===0&&header.overlaps.length===0;
       collapsedControls=fields.controls;
       console.log('VISUAL People editor geometry '+JSON.stringify({state:'collapsed',width,...size,...fields}));
       const aligned=size.fit&&fields.controls>0&&fields.failures.length===0;
-      if(!aligned)await capture(page,app,"/levytate/app",output,"employee-editor-collapsed-failure-"+width,false);
+      if(!aligned){
+        if(!size.fit)console.log('VISUAL People editor overflow '+JSON.stringify({state:'collapsed',width,...await documentOverflowGeometry(page)}));
+        await capture(page,app,"/levytate/app",output,"employee-editor-collapsed-failure-"+width,false);
+      }
+      if(!clearHeader){
+        console.log('VISUAL People header geometry '+JSON.stringify({width,...header}));
+        if(aligned)await capture(page,app,"/levytate/app",output,"employee-editor-header-failure-"+width,false);
+      }
       check("Visual People editor: bounded aligned controls at "+width+"px",aligned);
+      check("Visual People header: brand and primary controls fit without overlap at "+width+"px",clearHeader);
     }
     const additional=dialog.getByText("Additional record details",{exact:true});
     await additional.click();
@@ -277,7 +393,10 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
       const fields=await fieldGeometry(dialog);
       console.log('VISUAL People editor geometry '+JSON.stringify({state:'expanded',width,...size,...fields}));
       const aligned=size.fit&&fields.controls>collapsedControls&&fields.failures.length===0;
-      if(!aligned)await capture(page,app,"/levytate/app",output,"employee-editor-expanded-failure-"+width,false);
+      if(!aligned){
+        if(!size.fit)console.log('VISUAL People editor overflow '+JSON.stringify({state:'expanded',width,...await documentOverflowGeometry(page)}));
+        await capture(page,app,"/levytate/app",output,"employee-editor-expanded-failure-"+width,false);
+      }
       check("Visual People editor additional details: bounded aligned controls at "+width+"px",aligned);
     }
     await additional.click();
