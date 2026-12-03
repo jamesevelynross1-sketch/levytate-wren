@@ -42,6 +42,8 @@ People checks wait for the account-access form to finish loading before measurin
 
 The provider browser acceptance harness has also been aligned with the established interface: authenticate to Overview, follow Record progress to Learners, then use the Programme note option. The former direct-delivery redirect and old heading expectations predated this visual pass. The revised harness retains the existing authentication, tenant isolation, submission, employer review and revocation assertions.
 
+The provider form check activates the visible type labels and verifies the associated radio state. Each field, submission and review step has a separate safe diagnostic stage. This follows a timeout during programme-report preparation; the precise original failing interaction was not available in that run's coarse diagnostic. Both visible choices and their resulting fields were verified in the component browser preview, including the same viewport-resize sequence used by CI.
+
 ## Verification
 
 ### Automated checks on the current working tree
@@ -56,6 +58,8 @@ The provider browser acceptance harness has also been aligned with the establish
 | Authenticated local visual geometry | Included in the disposable local Core acceptance workflow; uses genuine local Auth sessions and fictional data. Final workflow results are attached to the released commit in GitHub Actions. |
 
 The existing skipped tests remain skipped; they are not counted as passed. Toolchain output included environment proxy warnings, with no test or lint failures.
+
+Authenticated local evidence on UI commit `7c45f5a82f557ef2a01c6d094be8f042d39b2bcd` confirmed all 14 screen targets with zero failed or blocked visual checks, including the six-field and ten-field People editors and primary header at 320/390/768/1280 pixels. The employer, employee and manager browser stage reported 287 passing assertions, zero failures and one deliberately unproven external-inbox-delivery boundary in the local email environment. Provider delivery layout also passed at 390/640/768/1280/1440 pixels. The later provider submission test timeout prompted the interaction/diagnostic refinement described above; final whole-workflow results remain attached to the released commit.
 
 The build surfaced an unused `ArrowRight` import after removal of the duplicate setup banner. The import was removed and a focused lint check was run by the coordinating implementation review.
 

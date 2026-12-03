@@ -51,12 +51,16 @@ try{
   browser=await chromium.launch({headless:true});
   provider=await browser.newContext({viewport:{width:390,height:850}});
   const p=await provider.newPage();
+  stage="provider sign-in page";
   await p.goto(`${app}/levytate/provider/login`);
   check("provider sign-in page visible",await p.getByRole("heading",{name:"Your provider workspace"}).count()===1);
   const started=Date.now();
+  stage="provider sign-in email entry";
   await p.getByLabel("Work email").fill(fixture.providerEmail);
+  stage="provider sign-in link request";
   const loginPost=p.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-provider-auth/request");
   await p.getByRole("button",{name:"Send secure sign-in link"}).click();
+  stage="provider sign-in request response";
   check("provider secure-link request accepted",(await loginPost).status()===200);
   stage="provider magic-link capture";
   const link=await capturedLink(fixture.providerEmail,"/levytate/provider/auth/callback",started);
@@ -89,6 +93,7 @@ try{
     const{captureProviderVisual}=await import("./release-premium-visual-browser.mjs");
     await captureProviderVisual({app,page:p,fixture,check});
   }
+  stage="provider ungranted employer submission rejection";
   const notGranted=await provider.request.post(`${app}/api/levytate-provider/delivery`,{
     headers:{Origin:app},
     data:{kind:"programme_note",organisationId:fixture.ungrantedOtherEmployerId,
@@ -96,93 +101,140 @@ try{
       payload:{reportDate:new Date().toISOString().slice(0,10),deliveryNote:"Synthetic disallowed",capacityStatus:"unknown"}},
   });
   check("provider cannot submit to ungranted employer",notGranted.status()===403);
-  stage="provider programme submission";
-  await p.getByRole("radio",{name:"Programme note",exact:true}).check();
-  await p.locator("#delivery-target").selectOption(fixture.programmeId);
-  await p.locator("#delivery-summary").fill("Synthetic delivery evidence: January intake capacity is limited.");
-  await p.locator("#delivery-capacity").selectOption("limited");
-  const post=p.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-provider/delivery"
-    && response.request().method()==="POST");
-  await p.getByRole("button",{name:"Submit for employer review"}).click();
-  const saved=await post; const body=await saved.json();
+  stage="provider update form visibility";
+  const updateForm=learnerWorkspace.getByRole("region",{name:"Record an update",exact:true});
+  await updateForm.waitFor({state:"visible"});
+  stage="provider programme type selection";
+  // The native radios are visually clipped; activate their visible labels.
+  await updateForm.getByText("Programme note",{exact:true}).click();
+  stage="provider programme type verification";
+  check("visible programme label selects its radio",await updateForm.getByRole("radio",{name:"Programme note",exact:true}).isChecked());
+  stage="provider programme target selection";
+  await updateForm.locator("#delivery-target").selectOption(fixture.programmeId);
+  stage="provider programme evidence entry";
+  await updateForm.locator("#delivery-summary").fill("Synthetic delivery evidence: January intake capacity is limited.");
+  stage="provider programme capacity selection";
+  await updateForm.locator("#delivery-capacity").selectOption("limited");
+  stage="provider programme submit button";
+  const [saved]=await Promise.all([
+    p.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-provider/delivery"
+      && response.request().method()==="POST"),
+    updateForm.getByRole("button",{name:"Submit for employer review",exact:true}).click()
+      .then(()=>{stage="provider programme submission response";}),
+  ]);
+  const body=await saved.json();
   check("provider UI saves pending report with source and timestamp",saved.status()===201&&
     body.update?.status==="pending"&&body.update?.targetId===fixture.programmeId);
+  stage="provider programme durable evidence verification";
   const before=await backend(`rest/v1/levytate_provider_delivery_updates?organisation_id=eq.${fixture.organisationId}&select=id,review_status`);
   check("one provider report exists in durable database",before.length===1&&before[0].review_status==="pending");
   const canonicalBefore=await backend(`rest/v1/levytate_learner_progress_updates?organisation_id=eq.${fixture.organisationId}&select=id,learner_record_id,progress_source&order=id`);
-  stage="employer lead reauthentication";
+  stage="employer lead sign-in page";
   lead=await browser.newContext({viewport:{width:1280,height:900}});
   const l=await lead.newPage();
   await l.goto(`${app}/levytate/login`);
   const leadStarted=Date.now();
+  stage="employer lead sign-in email entry";
   await l.getByLabel("Work email",{exact:true}).fill(fixture.leadEmail);
+  stage="employer lead sign-in link request";
   const leadPost=l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-auth/request");
   await l.getByRole("button",{name:"Send secure sign-in link"}).click();
+  stage="employer lead sign-in request response";
   const outcome=await leadPost;
   if(outcome.status()===429)throw Error("BLOCKED: Lead local sign-in budget; no fake session permitted");
   check("employer Lead sign-in request accepted",outcome.status()===200);
+  stage="employer lead magic-link capture";
   const leadLink=await capturedLink(fixture.leadEmail,"/levytate/auth/callback",leadStarted);
+  stage="employer lead callback";
   await l.goto(leadLink);
   if(new URL(l.url()).pathname==="/levytate/accept-terms"){
+    stage="employer terms acknowledgement";
     await l.getByRole("checkbox").check();
+    stage="employer terms submission";
     await l.getByRole("button",{name:"Accept Early Access Terms"}).click();
   }
-  stage="employer evidence review";
+  stage="employer My Providers navigation";
   await l.goto(`${app}/levytate/app?module=My%20Providers`);
   const panel=l.getByTestId("employer-provider-delivery");
+  stage="employer programme review panel visibility";
   await panel.waitFor({timeout:30000});
+  stage="employer pending programme report verification";
   check("authorised employer receives pending provider report",await panel.getByText("Awaiting your review (1)").count()===1);
-  const approve=l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"&&response.request().method()==="POST");
-  await panel.getByRole("button",{name:"Accept report"}).click();
-  check("employer accepted provider evidence via protected API",(await approve).status()===200);
+  stage="employer programme approval button";
+  const [approve]=await Promise.all([
+    l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"&&response.request().method()==="POST"),
+    panel.getByRole("button",{name:"Accept report",exact:true}).click()
+      .then(()=>{stage="employer programme approval response";}),
+  ]);
+  check("employer accepted provider evidence via protected API",approve.status()===200);
+  stage="employer programme approval durable verification";
   const rows=await backend(`rest/v1/levytate_provider_delivery_updates?organisation_id=eq.${fixture.organisationId}&select=id,review_status,reviewed_at`);
   check("accepted report persisted with review date",rows.length===1&&rows[0].review_status==="accepted"&&Boolean(rows[0].reviewed_at));
   const canonical=await backend(`rest/v1/levytate_learner_progress_updates?organisation_id=eq.${fixture.organisationId}&select=id,learner_record_id,progress_source&order=id`);
   check("review leaves existing authoritative learner progress history unchanged",
     JSON.stringify(canonical)===JSON.stringify(canonicalBefore));
-  stage="provider learner progress submission";
-  await p.getByRole("radio",{name:"Learner progress"}).check();
-  await p.locator("#delivery-target").selectOption(fixture.learnerId);
-  await p.locator("#delivery-progress").fill("45");
-  await p.locator("#delivery-summary").fill("Fictional learner milestone: assessed progress is 45 percent.");
-  const learnerPost=p.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-provider/delivery"
-    && response.request().method()==="POST");
-  await p.getByRole("button",{name:"Submit for employer review"}).click();
-  const learnerResponse=await learnerPost;
+  stage="provider learner type selection";
+  await updateForm.getByText("Learner progress",{exact:true}).click();
+  stage="provider learner type verification";
+  check("visible learner label selects its radio",await updateForm.getByRole("radio",{name:"Learner progress",exact:true}).isChecked());
+  stage="provider learner target selection";
+  await updateForm.locator("#delivery-target").selectOption(fixture.learnerId);
+  stage="provider learner progress entry";
+  await updateForm.locator("#delivery-progress").fill("45");
+  stage="provider learner evidence entry";
+  await updateForm.locator("#delivery-summary").fill("Fictional learner milestone: assessed progress is 45 percent.");
+  stage="provider learner submit button";
+  const [learnerResponse]=await Promise.all([
+    p.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-provider/delivery"
+      && response.request().method()==="POST"),
+    updateForm.getByRole("button",{name:"Submit for employer review",exact:true}).click()
+      .then(()=>{stage="provider learner submission response";}),
+  ]);
   const learnerBody=await learnerResponse.json();
   check("provider submits one pending learner progress report",learnerResponse.status()===201&&
     learnerBody.update?.kind==="learner_progress"&&learnerBody.update?.targetId===fixture.learnerId&&
     learnerBody.update?.status==="pending");
 
-  stage="employer atomic learner promotion";
-  await panel.getByRole("button",{name:"Refresh provider reports"}).click();
+  stage="employer learner report refresh button";
+  await panel.getByRole("button",{name:"Refresh provider reports",exact:true}).click();
+  stage="employer pending learner report visibility";
   await panel.getByText("Awaiting your review (1)").waitFor();
+  stage="employer learner promotion baseline verification";
   const canonicalPrePromotion=await backend(
     `rest/v1/levytate_learner_progress_updates?organisation_id=eq.${fixture.organisationId}&learner_record_id=eq.${fixture.learnerId}&select=id`);
   check("fictional learner has existing target evidence, not provider-created rows",canonicalPrePromotion.length===1);
-  const learnerApproval=l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"
-    && response.request().method()==="POST");
-  await panel.getByRole("button",{name:"Accept report"}).click();
-  check("employer accepted learner progress through protected API",(await learnerApproval).status()===200);
+  stage="employer learner approval button";
+  const [learnerApproval]=await Promise.all([
+    l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"
+      && response.request().method()==="POST"),
+    panel.getByRole("button",{name:"Accept report",exact:true}).click()
+      .then(()=>{stage="employer learner approval response";}),
+  ]);
+  check("employer accepted learner progress through protected API",learnerApproval.status()===200);
+  stage="employer promoted learner progress verification";
   const promoted=await backend(
     `rest/v1/levytate_learner_progress_updates?organisation_id=eq.${fixture.organisationId}&learner_record_id=eq.${fixture.learnerId}&select=id,target_progress_percentage,actual_progress_percentage,variance_percentage,progress_source,source_reference&order=created_at.desc`);
   check("official learner progress contains exactly one employer-approved provider report",
     promoted.length===2&&promoted.some(row=>row.actual_progress_percentage===45&&row.target_progress_percentage===40
       &&row.variance_percentage===5&&row.progress_source==="provider_report"
       &&row.source_reference===`provider-delivery:${learnerBody.update.id}`));
+  stage="employer learner revision verification";
   const ledger=await backend(
     `rest/v1/levytate_learner_records?organisation_id=eq.${fixture.organisationId}&id=eq.${fixture.learnerId}&select=mutation_revision`);
   check("learner revision advances exactly once",ledger.length===1&&ledger[0].mutation_revision===1);
+  stage="employer provider evidence linkage verification";
   const source=await backend(
     `rest/v1/levytate_provider_delivery_updates?id=eq.${learnerBody.update.id}&select=review_status,promoted_progress_id`);
   check("provider report is directly linked to official learner progress",
     source.length===1&&source[0].review_status==="accepted"&&
     promoted.some(row=>row.id===source[0].promoted_progress_id));
+  stage="employer official learner progress API verification";
   const official=await lead.request.get(`${app}/api/levytate-learners/${fixture.learnerId}/progress`);
   const officialBody=await official.json();
   check("employer learner progress API immediately reflects approved evidence",
     official.status()===200&&officialBody.progress?.some(item=>item.actualProgressPercentage===45&&
       item.sourceReference===`provider-delivery:${learnerBody.update.id}`));
+  stage="employer learner approval idempotent retry";
   const retry=await lead.request.post(`${app}/api/levytate-employer/provider-delivery`,{
     headers:{Origin:app},
     data:{action:"review",updateId:learnerBody.update.id,decision:"accepted",expectedLearnerRevision:0},
@@ -192,11 +244,15 @@ try{
   check("lost-response retry is idempotent with no duplicate learner progress",
     retry.status()===200&&postRetry.length===2);
 
-  stage="employer grant revocation";
+  stage="employer grant revocation button";
   l.on("dialog",dialog=>void dialog.accept());
-  const revoke=l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"&&response.request().method()==="POST");
-  await panel.getByRole("button",{name:"Revoke access"}).click();
-  check("employer revoked grant via UI",(await revoke).status()===200);
+  const [revoke]=await Promise.all([
+    l.waitForResponse(response=>new URL(response.url()).pathname==="/api/levytate-employer/provider-delivery"&&response.request().method()==="POST"),
+    panel.getByRole("button",{name:"Revoke access",exact:true}).click()
+      .then(()=>{stage="employer grant revocation response";}),
+  ]);
+  check("employer revoked grant via UI",revoke.status()===200);
+  stage="provider access rejection after revocation";
   const blocked=await provider.request.get(`${app}/api/levytate-provider/delivery`);
   check("provider access removed on next request",[401,403,404].includes(blocked.status()));
   console.log(`Provider delivery local browser result: ${passes} PASS, 0 FAIL, 0 external emails`);
