@@ -28,7 +28,7 @@ export function FinanceForecastComparison({ baseline, planned, horizon, unknownO
     <div className="lt-finance-chart-toolbar flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className="text-base font-semibold text-lt-ink">Compare the financial impact</h3>
-        <p className="mt-1 text-xs leading-5 text-lt-muted">{horizon}-month forecast · {description??"Balance and employer cash are separate measures."}</p>
+        <p className="mt-1 text-xs leading-5 text-lt-muted">{horizon}-month forecast · <span role="status">{description??"Balance and employer cash are separate measures."}</span></p>
       </div>
       {horizonControl}
     </div>
