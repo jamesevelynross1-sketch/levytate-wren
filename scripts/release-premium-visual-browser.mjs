@@ -82,7 +82,7 @@ export async function captureBlankLogin({app,page,manifest,check}){
 export async function captureProviderVisual({app,page,fixture,check}){
   const output=rootFor(app,fixture);
   approvedPage(page,app,"/levytate/provider/delivery");
-  await page.getByRole("heading",{name:"Programme & learner updates",exact:true}).waitFor();
+  await page.getByTestId("provider-learner-workspace").getByRole("heading",{name:"Learners",exact:true,level:1}).waitFor();
   await matrix({page,app,path:"/levytate/provider/delivery",output,name:"provider-delivery",check});
   await page.setViewportSize({width:390,height:850});
 }

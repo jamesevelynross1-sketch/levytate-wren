@@ -66,9 +66,17 @@ try{
   console.log("DIAGNOSTIC fictional provider callback path:", callbackPath);
   if (callbackPath==="/levytate/provider/login" || callbackPath.startsWith("/404")) 
     throw Error("Provider callback did not establish a delivery session");
-  stage="provider delivery redirect";
-  await p.waitForURL(url=>url.pathname==="/levytate/provider/delivery",{timeout:45000});
-  check("provider redirected to Core delivery workspace",await p.getByRole("heading",{name:"Programme & learner updates"}).count()===1);
+  stage="provider overview redirect";
+  await p.waitForURL(url=>url.origin===app&&url.pathname==="/levytate/provider",{timeout:45000});
+  const overview=p.getByTestId("provider-home-dashboard");
+  await overview.waitFor({state:"visible"});
+  check("provider redirected to Core overview",await overview.getByRole("heading",{name:"Overview",exact:true,level:1}).isVisible());
+  stage="provider learner navigation";
+  await overview.getByRole("link",{name:"Record progress",exact:true}).click();
+  await p.waitForURL(url=>url.origin===app&&url.pathname==="/levytate/provider/delivery",{timeout:45000});
+  const learnerWorkspace=p.getByTestId("provider-learner-workspace");
+  await learnerWorkspace.waitFor({state:"visible"});
+  check("provider opens Core learner workspace",await learnerWorkspace.getByRole("heading",{name:"Learners",exact:true,level:1}).isVisible());
   stage="provider workspace API read";
   const view=await provider.request.get(`${app}/api/levytate-provider/delivery`);
   const initial=await view.json();
@@ -89,7 +97,7 @@ try{
   });
   check("provider cannot submit to ungranted employer",notGranted.status()===403);
   stage="provider programme submission";
-  await p.getByRole("radio",{name:"Programme delivery"}).check();
+  await p.getByRole("radio",{name:"Programme note",exact:true}).check();
   await p.locator("#delivery-target").selectOption(fixture.programmeId);
   await p.locator("#delivery-summary").fill("Synthetic delivery evidence: January intake capacity is limited.");
   await p.locator("#delivery-capacity").selectOption("limited");
