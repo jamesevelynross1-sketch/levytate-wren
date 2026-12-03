@@ -669,10 +669,10 @@ function MvpAppShell({ initialManagerDirectReportDetail }: { initialManagerDirec
         </aside>
 
         <section className="w-full min-w-0 max-w-full">
-          <div className="mx-auto w-full min-w-0 max-w-[1580px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-            <header className="mb-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div>{activeArea && activeArea.label !== moduleLabel(activeModule) ? <p className="lt-eyebrow mb-1">{activeArea.label}</p> : null}<h1 className="lt-page-title">{moduleLabel(activeModule)}</h1><p className="mt-1.5 max-w-3xl text-sm leading-6 text-lt-muted">{moduleCopy[activeModule]}</p></div></div>
-              {activeArea && activeArea.modules.length > 1 ? <nav aria-label={`${activeArea.label} views`} className="lt-tabs mt-4 flex max-w-full overflow-x-auto">{activeArea.modules.map((module) => <button key={module} type="button" onClick={() => openModule(module as ModuleName)} aria-current={activeModule === module ? "page" : undefined} className={`lt-tab min-h-11 shrink-0 transition`}>{moduleLabel(module as ModuleName)}</button>)}</nav> : null}
+          <div className={activeModule === "Finance" ? "lt-finance-page w-full min-w-0" : "mx-auto w-full min-w-0 max-w-[1580px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7"}>
+            <header className={activeModule === "Finance" ? "lt-finance-pagehead" : "mb-5"}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div>{activeModule !== "Finance" && activeArea && activeArea.label !== moduleLabel(activeModule) ? <p className="lt-eyebrow mb-1">{activeArea.label}</p> : null}<h1 className={activeModule === "Finance" ? "lt-finance-page-title" : "lt-page-title"}>{moduleLabel(activeModule)}</h1>{activeModule !== "Finance" ? <p className="mt-1.5 max-w-3xl text-sm leading-6 text-lt-muted">{moduleCopy[activeModule]}</p> : null}</div></div>
+              {activeArea && activeArea.modules.length > 1 ? <nav aria-label={`${activeArea.label} views`} className={`lt-tabs flex max-w-full overflow-x-auto ${activeModule === "Finance" ? "" : "mt-4"}`}>{activeArea.modules.map((module) => <button key={module} type="button" onClick={() => openModule(module as ModuleName)} aria-current={activeModule === module ? "page" : undefined} className={`lt-tab min-h-11 shrink-0 transition`}>{moduleLabel(module as ModuleName)}</button>)}</nav> : null}
             </header>
 
             {activeModule !== "Home" && employerSetup && !employerSetup.complete ? <section data-testid="employer-setup-return" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#159b8f]/20 bg-[#f1f7f4] px-4 py-3">
