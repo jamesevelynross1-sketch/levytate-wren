@@ -2,9 +2,10 @@
 
 import { Check, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type {
-  DemoPerspectiveId,
-  DemoRoleSwitcherState,
+import {
+  demoPeopleSetupMessage,
+  type DemoPerspectiveId,
+  type DemoRoleSwitcherState,
 } from "@/lib/levytate/demo-role-switcher";
 
 export type DemoPerspectiveController = {
@@ -14,7 +15,7 @@ export type DemoPerspectiveController = {
   switchPerspective: (perspective: DemoPerspectiveId) => Promise<void>;
 };
 
-export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
+export function useDemoPerspectiveSwitcher(menuOpen: boolean): DemoPerspectiveController {
   const [state, setState] = useState<DemoRoleSwitcherState | null>(null);
   const [switchingTo, setSwitchingTo] = useState<DemoPerspectiveId | null>(null);
   const [error, setError] = useState("");
@@ -28,19 +29,35 @@ export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
           credentials: "same-origin",
           signal: controller.signal,
         });
-        if (response.status === 404 || !response.ok) return;
+        if (!response.ok) {
+          if (response.status === 404 && !controller.signal.aborted) setState(null);
+          return;
+        }
         const payload = await response.json() as { switcher?: DemoRoleSwitcherState };
-        if (payload.switcher?.enabled) setState(payload.switcher);
+        if (payload.switcher?.enabled && !controller.signal.aborted) setState(payload.switcher);
       } catch (cause) {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) setState(null);
       }
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!state || state.requiresReauthentication) return;
+    const timeout = window.setTimeout(() => {
+      setState((current) => current ? { ...current, requiresReauthentication: true } : null);
+    }, Math.max(0, state.expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [state]);
 
   const switchPerspective = useCallback(async (perspective: DemoPerspectiveId) => {
     if (!state || perspective === state.currentPerspective || switchingTo) return;
+    if (state.requiresReauthentication || state.expiresAt <= Date.now()) {
+      setState({ ...state, requiresReauthentication: true });
+      setError("Sign in again to switch demo roles.");
+      return;
+    }
     setSwitchingTo(perspective);
     setError("");
     try {
@@ -53,6 +70,7 @@ export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
       });
       const payload = await response.json().catch(() => null) as { message?: string } | null;
       if (!response.ok) {
+        if (response.status === 401) setState({ ...state, requiresReauthentication: true });
         setError(payload?.message ?? "We could not change the demo perspective. Try again.");
         return;
       }
@@ -77,6 +95,7 @@ export function DemoModeIndicator({ state }: { state: DemoRoleSwitcherState }) {
       <span className="h-1.5 w-1.5 rounded-full bg-[#159b8f] ring-2 ring-white" aria-hidden="true" />
       <span>Demo mode</span>
       <span className="hidden normal-case tracking-normal text-[#102c3d]/55 lg:inline">· {state.currentRole}</span>
+      {state.requiresReauthentication ? <a href="/levytate/login" className="ml-1 rounded underline underline-offset-2 normal-case tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">Sign in again</a> : null}
     </div>
   );
 }
@@ -95,13 +114,14 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
         {state.options.map((option) => {
           const selected = option.id === state.currentPerspective;
           const pending = option.id === switchingTo;
+          const awaitingPeopleRecord = state.awaitingPeopleRecords?.includes(option.id);
           return (
             <button
               key={option.id}
               role="menuitemradio"
               aria-checked={selected}
               type="button"
-              disabled={selected || Boolean(switchingTo)}
+              disabled={selected || Boolean(switchingTo) || state.requiresReauthentication || awaitingPeopleRecord}
               onClick={() => void switchPerspective(option.id)}
               className={`flex min-h-12 w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 disabled:cursor-default ${selected ? "bg-[#eaf5f1] text-[#102c3d]" : "text-[#102c3d]/72 hover:bg-[#f4f8f5]"}`}
             >
@@ -110,11 +130,25 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
               </span>
               <span className="min-w-0">
                 <span className="block text-xs font-semibold">{option.label}{selected ? " — selected" : ""}</span>
-                <span className="mt-0.5 block text-[10px] leading-4 text-[#102c3d]/48">{option.description}</span>
+                <span className="mt-0.5 block text-[10px] leading-4 text-[#102c3d]/48">{awaitingPeopleRecord ? demoPeopleSetupMessage(option.id) : option.description}</span>
               </span>
             </button>
           );
         })}
+      </div>
+      <div className="mx-2 mt-3 rounded-xl border border-[#102c3d]/10 bg-white px-3 py-3">
+        <p className="text-xs font-semibold text-[#102c3d]">Training provider perspective</p>
+        <p className="mt-1 text-[11px] leading-5 text-[#102c3d]/65">The provider uses a separate, verified sign-in. Open it in another tab to keep this employer demonstration intact.</p>
+        <a href="/levytate/provider/login" target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-[#159b8f]/25 bg-[#eaf5f1] px-3 text-xs font-semibold text-[#0b6f63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">
+          Open provider sign-in
+        </a>
+      </div>
+      <div className="mx-2 mt-3 rounded-xl bg-[#f4f8f5] px-3 py-2 text-[11px] leading-5 text-[#102c3d]/70" role="status" aria-live="polite">
+        {state.requiresReauthentication
+          ? <p>Sign in again to switch demo roles. Save any open changes first.</p>
+          : <p>Role switching is available until {new Date(state.expiresAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Each sign-in starts a new 30-minute demo session.</p>}
+        <a href="/levytate/login" className="mt-1 inline-flex min-h-9 items-center rounded font-semibold text-[#0b6f63] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">{state.requiresReauthentication ? "Sign in again to continue the demo" : "Return to demonstration sign-in"}</a>
       </div>
       <p className="mt-2 min-h-4 px-2 text-[11px] leading-4 text-[#b13b51]" role="status" aria-live="polite">{error}</p>
     </section>

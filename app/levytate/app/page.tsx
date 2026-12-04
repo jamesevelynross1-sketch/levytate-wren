@@ -39,7 +39,11 @@ export default async function LevyTateAppPage({ searchParams }: { searchParams: 
       );
       if (!access.permitted) redirect(access.safeRedirect);
     }
-    return <LevyTateMvpApp initialWorkspace={initialWorkspace} />;
+    // Strictly preview-only: curated financial demonstrations are never shown
+    // to production tenants, even if fictional IDs happen to be copied.
+    const salesFinancePreview = process.env.VERCEL_ENV === "preview"
+      && process.env.VERCEL_GIT_COMMIT_REF === "codex/levytate-free-staging-20261124";
+    return <LevyTateMvpApp initialWorkspace={initialWorkspace} enableSalesDemoFinance={salesFinancePreview} />;
   } catch (error) {
     if (error instanceof LevyTateWorkspacePermissionError) {
       return <AccountSetupRequired message={error.message} />;

@@ -20,7 +20,9 @@ import { setLevyTateAuthCookies, type LevyTateAuthCookie } from "@/lib/server/le
 import { ClientRequestError, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
 import {
   createDemoControllerAuthorisation,
+  assertSalesDemoLoginAccess,
   isDemoRoleSwitcherRuntimeEnabled,
+  isSalesDemoPreviewDeployment,
   levytateDemoControllerCookie,
   levytateDemoControllerMaxAge,
   LevyTateDemoRoleSwitcherError,
@@ -67,6 +69,7 @@ export async function POST(request: Request) {
       throw new BetaLoginError("Invalid beta access code.", 401);
     }
 
+    await assertSalesDemoLoginAccess(email);
     await assertProspectLoginAccess(email);
     const accessLevel = await resolveAccessLevel(email, approvalToken);
     const prospectAccess = await recordProspectFirstLogin(email);
@@ -92,6 +95,9 @@ export async function POST(request: Request) {
           sameSite: "strict",
         });
       } catch (error) {
+        // The dedicated staging demo must never authenticate a persona without
+        // its required tenant checks and working signed role controller.
+        if (isSalesDemoPreviewDeployment()) throw error;
         // Internal beta sign-in remains available when the optional Preview demo controller is ineligible.
         if (!(error instanceof LevyTateDemoRoleSwitcherError && error.code === "unauthorised")) {
           console.error("LevyTate demo controller authorisation unavailable", {
@@ -109,7 +115,7 @@ export async function POST(request: Request) {
     if (error instanceof LevyTateRateLimitStoreError) {
       return NextResponse.json({ ok: false, message: "Internal sign-in is temporarily unavailable." }, { status: 503 });
     }
-    if (!(error instanceof BetaLoginError) && !(error instanceof ProspectAccessError)) {
+    if (!(error instanceof BetaLoginError) && !(error instanceof ProspectAccessError) && !(error instanceof LevyTateDemoRoleSwitcherError)) {
       console.error("LevyTate beta login failed", error);
     }
 
@@ -131,17 +137,22 @@ async function resolveAccessLevel(email: string, approvalToken: string): Promise
     return "beta_admin";
   }
 
-  const [lead, persistentState, localApproval] = await Promise.all([
+  const [lead, localApproval] = await Promise.all([
     getEarlyAccessRequestByEmail(email),
-    getPersistentEarlyAccessState(email),
     readLevyTateApprovalToken(approvalToken),
   ]);
 
   const hasLocalApproval = Boolean(localApproval && localApproval.email === email);
 
-  if (hasLocalApproval || persistentState === "approved" || (lead && isBetaApprovedEarlyAccessStatus(lead.status))) {
+  if (hasLocalApproval || (lead && isBetaApprovedEarlyAccessStatus(lead.status))) {
     return "beta_user";
   }
+
+  // Prepared demo identities use the canonical Early Access record. The older
+  // subscriber grant store is an alternative authority, not a dependency of an
+  // already approved identity on a clean staging project.
+  const persistentState = await getPersistentEarlyAccessState(email);
+  if (persistentState === "approved") return "beta_user";
 
   if (lead || persistentState === "pending" || persistentState === "declined") {
     throw new BetaLoginError("Your Early Access request has been received and is currently under review.", 403);
@@ -161,6 +172,7 @@ class BetaLoginError extends Error {
 }
 
 function getLoginErrorMessage(error: unknown) {
+  if (error instanceof LevyTateDemoRoleSwitcherError) return error.message;
   if (error instanceof ProspectAccessError) {
     return error.message;
   }
@@ -172,6 +184,7 @@ function getLoginErrorMessage(error: unknown) {
 }
 
 function getLoginErrorStatus(error: unknown) {
+  if (error instanceof LevyTateDemoRoleSwitcherError) return error.status;
   if (error instanceof ProspectAccessError) {
     return error.status;
   }

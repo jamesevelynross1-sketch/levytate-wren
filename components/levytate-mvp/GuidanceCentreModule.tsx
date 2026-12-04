@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookOpen, BriefcaseBusiness, CircleHelp, ExternalLink, GraduationCap, Lightbulb, ShieldCheck } from "lucide-react";
 import { useMvpWorkspace } from "@/components/levytate-mvp/MvpWorkspaceStore";
 import { EmployerGuidanceCentre } from "@/components/levytate-mvp/EmployerGuidanceCentre";
-import { MvpModal, MvpPanel, StatusBadge, TableAction, TableBody, TableHead, TableShell } from "@/components/levytate-mvp/MvpUi";
+import { FormCheckbox, MvpModal, MvpPanel, StatusBadge, TableAction, TableBody, TableHead, TableShell } from "@/components/levytate-mvp/MvpUi";
 import {
   guidanceAuthorityLevels,
   guidanceCategories,
@@ -75,7 +75,7 @@ export function GuidanceCentreModule() {
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <section className="lt-stat-grid grid min-w-0 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Summary label="Topics" value={topics.length} copy="Focused advisory areas" />
         <Summary label="Funding" value="Levy" copy="Funding and transfer guidance" />
         <Summary label="Selection" value="Controlled" copy="Provider matching model" />
@@ -215,7 +215,7 @@ function GuidanceItemsPanel({ isPlatformAdmin }: { isPlatformAdmin: boolean }) {
       ) : <StatusBadge tone="green">Published guidance</StatusBadge>}
     >
       <div className="grid gap-4">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="lt-stat-grid grid min-w-0 gap-3 md:grid-cols-3">
           <Summary label="Guidance items" value={items.length} copy={isPlatformAdmin ? "Admin-visible records" : "Approved employer guidance"} />
           <Summary label="Published" value={approvedCount} copy="Approved for employer view" />
           <Summary label="Copilot safe" value={copilotCount} copy="Approved for retrieval" />
@@ -392,14 +392,11 @@ function GuidanceItemEditModal({
           }, sourceIds);
         }}
       >
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-2">
           <TextInput label="Title" value={title} onChange={setTitle} />
           <FilterSelect label="Category" value={guidanceCategory} options={guidanceCategories} onChange={(value) => setGuidanceCategory(value as GuidanceCategory)} />
           <FilterSelect label="Status" value={reviewStatus} options={guidanceItemReviewStatuses} onChange={(value) => setReviewStatus(value as GuidanceItemReviewStatus)} />
-          <label className="flex items-center gap-3 self-end rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 py-2.5 text-xs font-semibold text-[#102c3d]/62">
-            <input type="checkbox" checked={copilotApproved} onChange={(event) => setCopilotApproved(event.target.checked)} className="h-4 w-4 accent-[#159b8f]" />
-            Approve for Copilot retrieval
-          </label>
+          <FormCheckbox label="Approve for Copilot retrieval" checked={copilotApproved} onChange={setCopilotApproved} />
         </div>
         <TextArea label="Summary" value={summary} onChange={setSummary} />
         <TextArea label="Plain-English explanation" value={body.plainEnglishExplanation} onChange={(value) => updateBody("plainEnglishExplanation", value)} />
@@ -407,7 +404,7 @@ function GuidanceItemEditModal({
         <TextArea label="Employer action" value={body.employerAction} onChange={(value) => updateBody("employerAction", value)} />
         <TextArea label="Practical checklist" value={checklistText} onChange={setChecklistText} />
         <TextArea label="Common mistake" value={body.commonMistake} onChange={(value) => updateBody("commonMistake", value)} />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-2">
           <TextInput label="Applicable funding year" value={body.applicableFundingYear} onChange={(value) => updateBody("applicableFundingYear", value)} />
           <TextInput label="Effective date" value={body.effectiveDate} onChange={(value) => updateBody("effectiveDate", value)} />
           <TextInput label="Apprentice start date from" value={body.applicableStartDateFrom} onChange={(value) => updateBody("applicableStartDateFrom", value)} />
@@ -432,7 +429,7 @@ function GuidanceItemEditModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#102c3d]/[0.07] pt-4">
+        <div className="flex min-w-0 flex-wrap justify-end gap-2 border-t border-[#102c3d]/[0.07] pt-4">
           <button type="button" onClick={onClose} className="h-10 rounded-full bg-white px-4 text-xs font-semibold text-[#102c3d]/62 ring-1 ring-[#102c3d]/[0.1]">Cancel</button>
           <button type="submit" className="h-10 rounded-full bg-[#102c3d] px-5 text-xs font-semibold text-white">{saving ? "Saving..." : "Save guidance item"}</button>
         </div>
@@ -443,9 +440,9 @@ function GuidanceItemEditModal({
 
 function TextInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/58">
-      {label}
-      <input value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 text-sm font-medium text-[#102c3d] outline-none transition focus:border-[#159b8f] focus:bg-white focus:ring-4 focus:ring-[#159b8f]/10" />
+    <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+      <span className="lt-field-label">{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium outline-none" />
     </label>
   );
 }
@@ -540,7 +537,7 @@ function GuidanceSourceRegistry({ isPlatformAdmin }: { isPlatformAdmin: boolean 
       actions={<StatusBadge tone={storageSource === "supabase" ? "green" : "yellow"}>{storageSource === "supabase" ? "Supabase source" : "Seed fallback"}</StatusBadge>}
     >
       <div className="grid gap-4">
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="lt-stat-grid grid min-w-0 gap-3 md:grid-cols-4">
           <Summary label="Sources" value={sources.length} copy="Official records registered" />
           <Summary label="Copilot safe" value={approvedForCopilot} copy="Active, approved and current" />
           <Summary label="Review queue" value={reviewRequired} copy="Require LevyTate review" />
@@ -548,7 +545,7 @@ function GuidanceSourceRegistry({ isPlatformAdmin }: { isPlatformAdmin: boolean 
         </div>
 
         <div className="rounded-xl border border-[#102c3d]/[0.07] bg-[#f8fbfa] p-4">
-          <div className="grid gap-3 lg:grid-cols-4">
+          <div className="lt-form-grid grid min-w-0 gap-3 lg:grid-cols-4">
             <FilterSelect label="Category" value={category} options={["All categories", ...guidanceCategories]} onChange={setCategory} />
             <FilterSelect label="Authority" value={authority} options={["All authority levels", ...guidanceAuthorityLevels]} onChange={setAuthority} />
             <FilterSelect label="Review" value={reviewStatus} options={["All review statuses", ...guidanceReviewStatuses]} onChange={setReviewStatus} />
@@ -645,9 +642,9 @@ function GuidanceSourceRegistry({ isPlatformAdmin }: { isPlatformAdmin: boolean 
 
 function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void }) {
   return (
-    <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/58">
-      {label}
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-medium text-[#102c3d] outline-none transition focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/10">
+    <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+      <span className="lt-field-label">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium outline-none">
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
     </label>
@@ -671,18 +668,15 @@ function GuidanceSourceEditModal({ source, saving, onClose, onSave }: { source: 
           onSave({ reviewStatus, sourceStatus, copilotApproved, notes, lastChangeSummary, monitoringNotes });
         }}
       >
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-3">
           <FilterSelect label="Review status" value={reviewStatus} options={guidanceReviewStatuses} onChange={(value) => setReviewStatus(value as GuidanceReviewStatus)} />
           <FilterSelect label="Source status" value={sourceStatus} options={guidanceSourceStatuses} onChange={(value) => setSourceStatus(value as GuidanceSourceStatus)} />
-          <label className="flex items-center gap-3 self-end rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 py-2.5 text-xs font-semibold text-[#102c3d]/62">
-            <input type="checkbox" checked={copilotApproved} onChange={(event) => setCopilotApproved(event.target.checked)} className="h-4 w-4 accent-[#159b8f]" />
-            Copilot approved
-          </label>
+          <FormCheckbox label="Copilot approved" checked={copilotApproved} onChange={setCopilotApproved} />
         </div>
         <TextArea label="Review notes" value={notes} onChange={setNotes} />
         <TextArea label="Last change summary" value={lastChangeSummary} onChange={setLastChangeSummary} />
         <TextArea label="Monitoring notes" value={monitoringNotes} onChange={setMonitoringNotes} />
-        <div className="flex justify-end gap-2 border-t border-[#102c3d]/[0.07] pt-4">
+        <div className="flex min-w-0 flex-wrap justify-end gap-2 border-t border-[#102c3d]/[0.07] pt-4">
           <button type="button" onClick={onClose} className="h-10 rounded-full bg-white px-4 text-xs font-semibold text-[#102c3d]/62 ring-1 ring-[#102c3d]/[0.1]">Cancel</button>
           <button type="submit" className="h-10 rounded-full bg-[#102c3d] px-5 text-xs font-semibold text-white">{saving ? "Saving..." : "Save metadata"}</button>
         </div>
@@ -693,9 +687,9 @@ function GuidanceSourceEditModal({ source, saving, onClose, onSave }: { source: 
 
 function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="grid gap-1.5 text-xs font-semibold text-[#102c3d]/58">
-      {label}
-      <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={3} className="min-w-0 resize-y rounded-lg border border-[#102c3d]/[0.09] bg-[#f8fbfa] px-3 py-2.5 text-sm font-medium leading-6 text-[#102c3d] outline-none transition focus:border-[#159b8f] focus:bg-white focus:ring-4 focus:ring-[#159b8f]/10" />
+    <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+      <span className="lt-field-label">{label}</span>
+      <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={3} className="lt-control min-w-0 w-full resize-y px-3 py-2.5 text-sm font-medium leading-6 outline-none" />
     </label>
   );
 }
@@ -707,9 +701,9 @@ function formatDate(value?: string) {
 
 function Summary({ label, value, copy }: { label: string; value: string | number; copy: string }) {
   return (
-    <article className="rounded-xl border border-[#102c3d]/[0.07] bg-white px-4 py-4 shadow-[0_14px_32px_rgba(16,44,61,0.045)]">
+    <article className="lt-stat-card min-w-0 rounded-xl border border-[#102c3d]/[0.07] bg-white px-4 py-4 shadow-[0_14px_32px_rgba(16,44,61,0.045)]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#c95568]">{label}</p>
-      <p className="mt-3 text-xl font-semibold text-[#102c3d]">{value}</p>
+      <p className="mt-3 text-xl font-semibold tabular-nums text-[#102c3d]">{value}</p>
       <p className="mt-1 text-sm leading-6 text-[#102c3d]/58">{copy}</p>
     </article>
   );

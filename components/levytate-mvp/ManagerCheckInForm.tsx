@@ -115,7 +115,7 @@ export function ManagerCheckInForm({ detail, onClose, onSaved }: Props) {
         <form onSubmit={submit} className="overflow-y-auto">
           <div className="grid gap-6 px-5 py-5 sm:px-6 sm:py-6">
             <FormSection number="1" title="Conversation" copy="Record when and why the workplace-support conversation took place.">
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-3">
                 <Field label="Check-in date" required><input type="date" value={form.checkInDate} onChange={(event) => setForm((current) => ({ ...current, checkInDate: event.target.value }))} required className={inputClass} /></Field>
                 <Field label="Discussion purpose" required><select value={form.discussionPurpose} onChange={(event) => setForm((current) => ({ ...current, discussionPurpose: event.target.value as ManagerCheckInPurpose }))} className={inputClass}>{options(managerCheckInPurposeLabels)}</select></Field>
                 <Field label="Overall status" required><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as ManagerCheckInStatus }))} className={inputClass}><option value="completed">Completed</option><option value="action_required">Action required</option></select></Field>
@@ -125,7 +125,7 @@ export function ManagerCheckInForm({ detail, onClose, onSaved }: Props) {
 
             <FormSection number="2" title="Workplace application" copy="Describe practical learning application, not employee performance.">
               <Field label="Current workplace application" required><select value={form.workplaceApplication} onChange={(event) => setForm((current) => ({ ...current, workplaceApplication: event.target.value as ManagerWorkplaceApplication }))} className={inputClass}>{options(managerWorkplaceApplicationLabels)}</select></Field>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-2">
                 <Field label="How learning is being applied"><textarea value={form.learningApplied} onChange={(event) => setForm((current) => ({ ...current, learningApplied: event.target.value }))} rows={3} className={inputClass} placeholder="Concise workplace example" /></Field>
                 <Field label="Opportunity currently available"><textarea value={form.workplaceOpportunityAvailable} onChange={(event) => setForm((current) => ({ ...current, workplaceOpportunityAvailable: event.target.value }))} rows={3} className={inputClass} placeholder="Project, task or evidence opportunity" /></Field>
                 <Field label="Further opportunity needed"><textarea value={form.workplaceOpportunityNeeded} onChange={(event) => setForm((current) => ({ ...current, workplaceOpportunityNeeded: event.target.value }))} rows={3} className={inputClass} /></Field>
@@ -143,11 +143,11 @@ export function ManagerCheckInForm({ detail, onClose, onSaved }: Props) {
             <FormSection number="4" title="Agreed actions" copy="These actions are check-in evidence and do not create general operational tasks.">
               <div className="grid gap-3">
                 {form.agreedActions.map((action, index) => (
-                  <div key={index} className="grid gap-3 rounded-xl bg-[#f7faf9] p-4 ring-1 ring-[#102c3d]/[0.06] md:grid-cols-[minmax(0,1fr)_180px_150px_36px] md:items-end">
+                  <div key={index} className="lt-form-grid grid min-w-0 gap-3 rounded-xl bg-[#f7faf9] p-4 ring-1 ring-[#102c3d]/[0.06] lg:grid-cols-[minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)_44px]">
                     <Field label="Action"><input value={action.description} onChange={(event) => updateAction(index, { description: event.target.value })} className={inputClass} /></Field>
                     <Field label="Responsible party"><select value={action.responsibleParty} onChange={(event) => updateAction(index, { responsibleParty: event.target.value as ManagerActionOwner })} className={inputClass}>{options(managerActionOwnerLabels)}</select></Field>
                     <Field label="Target date"><input type="date" value={action.targetDate} onChange={(event) => updateAction(index, { targetDate: event.target.value })} className={inputClass} /></Field>
-                    <button type="button" onClick={() => removeAction(index)} className="grid h-10 w-9 place-items-center rounded-lg text-[#d84c5d] transition hover:bg-[#fff0f2]" aria-label={`Remove agreed action ${index + 1}`}><X size={16} /></button>
+                    <div className="lt-form-field grid min-w-0 gap-1.5"><span className="lt-field-label" aria-hidden="true" /><button type="button" onClick={() => removeAction(index)} className="grid h-11 w-11 place-items-center rounded-lg text-[#d84c5d] transition hover:bg-[#fff0f2]" aria-label={`Remove agreed action ${index + 1}`}><X size={16} /></button></div>
                   </div>
                 ))}
               </div>
@@ -158,8 +158,8 @@ export function ManagerCheckInForm({ detail, onClose, onSaved }: Props) {
               <ChoiceGroup label="Support required" values={managerSupportRequiredLabels} selected={form.supportRequired} onToggle={toggleSupportRequired} />
               {(form.supportRequired.includes("escalation_recommended") || form.supportRequired.includes("other")) ? <Field label="Support detail" required><textarea value={form.supportRequiredDetail} onChange={(event) => setForm((current) => ({ ...current, supportRequiredDetail: event.target.value }))} rows={2} className={inputClass} /></Field> : null}
               {form.status === "action_required" ? <Field label="Why action is required" required><textarea value={form.actionRequiredReason} onChange={(event) => setForm((current) => ({ ...current, actionRequiredReason: event.target.value }))} rows={2} className={inputClass} /></Field> : null}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Next check-in date"><div className="relative"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-[#102c3d]/35" /><input type="date" value={form.nextCheckInDate} onChange={(event) => setForm((current) => ({ ...current, nextCheckInDate: event.target.value }))} className={`${inputClass} pl-9`} /></div></Field>
+              <div className="lt-form-grid grid min-w-0 gap-4 md:grid-cols-2">
+                <Field label="Next check-in date"><div className="lt-field-control relative min-w-0"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-[#102c3d]/35" /><input type="date" value={form.nextCheckInDate} onChange={(event) => setForm((current) => ({ ...current, nextCheckInDate: event.target.value }))} className={`${inputClass} pl-9`} /></div></Field>
                 <Field label="Optional concise note"><textarea value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} rows={2} className={inputClass} /></Field>
               </div>
             </FormSection>
@@ -205,7 +205,7 @@ function FormSection({ number, title, copy, children }: { number: string; title:
 }
 
 function Field({ label, required = false, children }: { label: string; required?: boolean; children: React.ReactNode }) {
-  return <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/68"><span>{label}{required ? <span className="ml-1 text-[#d84c5d]" aria-hidden="true">*</span> : null}</span>{children}</label>;
+  return <label className="lt-form-field grid min-w-0 gap-1.5 text-xs font-semibold text-[#102c3d]/68"><span className="lt-field-label">{label}{required ? <span className="ml-1 text-[#d84c5d]" aria-hidden="true">*</span> : null}</span>{children}</label>;
 }
 
 function ChoiceGroup<T extends string>({ label, values, selected, onToggle }: { label: string; values: Record<T, string>; selected: T[]; onToggle: (value: T) => void }) {
@@ -225,4 +225,4 @@ function createSubmissionKey() {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 14)}`;
 }
 
-const inputClass = "min-h-10 w-full rounded-xl border border-[#102c3d]/10 bg-white px-3 py-2.5 text-sm font-medium text-[#102c3d] outline-none transition placeholder:text-[#102c3d]/30 focus:border-[#159b8f]/55 focus:ring-2 focus:ring-[#159b8f]/10";
+const inputClass = "lt-control min-h-11 min-w-0 w-full rounded-xl border border-[#102c3d]/10 bg-white px-3 py-2.5 text-sm font-medium text-[#102c3d] outline-none transition placeholder:text-[#102c3d]/30 focus:border-[#159b8f]/55 focus:ring-2 focus:ring-[#159b8f]/10";

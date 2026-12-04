@@ -371,12 +371,12 @@ function MarketplaceFilterSelect({
 }) {
   const selectOptions = includeAll ? ["All", ...options.filter((option) => option !== "All")] : options;
   return (
-    <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#102c3d]/[0.42]">
-      {label}
+    <label className="lt-form-field lt-label grid min-w-0 gap-1.5">
+      <span className="lt-field-label">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 min-w-0 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-[12px] font-semibold normal-case tracking-normal text-[#102c3d]/[0.78] outline-none transition focus:border-[#159b8f] focus:ring-4 focus:ring-[#159b8f]/[0.10]"
+        className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium text-lt-ink outline-none"
       >
         {selectOptions.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
@@ -394,7 +394,7 @@ function ProviderFilterControls({
   onFilter: (key: keyof ProviderCatalogueFilters, value: string) => void;
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="lt-form-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <MarketplaceFilterSelect label="Sector" value={filters.sector} options={options.sectors} onChange={(value) => onFilter("sector", value)} />
       <MarketplaceFilterSelect label="Technology" value={filters.technology} options={options.technologies} onChange={(value) => onFilter("technology", value)} />
       <MarketplaceFilterSelect label="Business challenge" value={filters.businessChallenge} options={options.businessChallenges} onChange={(value) => onFilter("businessChallenge", value)} />
@@ -861,6 +861,7 @@ function ProviderAdministration() {
           placeholder="Search supporting provider evidence, programmes, technologies or outcomes"
           actionLabel="Add provider"
           onAction={() => openProviderEditor()}
+          stackFilters
           filters={<ProviderFilterControls filters={filters} options={filterOptions} onFilter={updateFilter} />}
         />
 
@@ -1350,7 +1351,7 @@ function ProgrammeEditor({
         </FormSection>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#102c3d]/[0.07] pt-4">
-          <div className="flex gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <TableAction onClick={onArchive} danger={draft.recordStatus === "Active"}>{draft.recordStatus === "Archived" ? "Restore programme" : "Archive programme"}</TableAction>
             <TableAction onClick={onRemove} danger>Remove programme</TableAction>
           </div>

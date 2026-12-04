@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/levytate/design-system.css";
 import { FormEvent, useMemo, useState } from "react";
 import { LevyTateLogo, PlatformButton, PlatformMetric, PlatformPanel } from "@/components/levytate-demo/PlatformShell";
 
@@ -199,7 +200,7 @@ export default function FutureTalentPortal() {
   }
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#f8faf8_0%,#eef5f2_48%,#f7f8f5_100%)] text-[#102c3d]">
+    <main className="lt-design min-h-screen bg-[linear-gradient(180deg,#f8faf8_0%,#eef5f2_48%,#f7f8f5_100%)] text-[#102c3d]">
       <div className="grid min-h-screen lg:grid-cols-[292px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[#102c3d]/[0.08] bg-white/95 px-4 py-5 shadow-[8px_0_32px_rgba(16,44,61,0.035)] lg:flex lg:h-screen lg:flex-col">
           <div className="px-2">

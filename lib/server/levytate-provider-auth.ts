@@ -1,7 +1,9 @@
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
+import { isStagingProviderFirstSignIn } from "@/lib/levytate/provider-sign-in-policy";
 import { providerMembershipRoles, type ProviderMembershipRole } from "@/lib/levytate/requests/domain";
 import { checkCallbackAttemptLimit, recordInvalidCallback } from "@/lib/server/levytate-auth-rate-limit";
 import { authProviderRequest } from "@/lib/server/levytate-auth-provider-request";
+import { ensurePendingProviderAuthIdentity } from "@/lib/server/levytate-provider-first-sign-in";
 import { isRequestsEnabledForOrganisation, isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
 import { isProviderDeliveryEnvironmentEnabled, providerHasDeliveryAccess } from "@/lib/server/levytate-provider-delivery";
 import {
@@ -83,10 +85,26 @@ export async function requestProviderSignIn(emailInput: string, redirectTo: stri
   if (memberships.length !== 1 || !memberships[0].active || !providerMembershipRoles.includes(memberships[0].role as ProviderMembershipRole)) return false;
   if (!(await hasProviderWorkspaceAccess(memberships[0]))) return false;
 
+  // Signup is intentionally disabled in the isolated staging Auth project.
+  // Prepare a genuine GoTrue identity via the server-side Admin API only for
+  // an existing authorised, still-unbound provider membership. The email OTP
+  // must still be verified before any provider session is issued.
+  if (isStagingProviderFirstSignIn({
+    vercelEnv: process.env.VERCEL_ENV,
+    branch: readRuntimeEnv("VERCEL_GIT_COMMIT_REF"),
+    active: memberships[0].active,
+    authSubject: memberships[0].auth_subject,
+    bindingStatus: memberships[0].auth_binding_status,
+  })) {
+    await ensurePendingProviderAuthIdentity(email);
+  }
+
   const response = await providerAuthFetch(`otp?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: "POST",
     body: JSON.stringify({
       email,
+      // No public signups. GoTrue user creation above is permitted only for
+      // a pre-approved pending provider and requires an emailed OTP to bind.
       create_user: false,
       gotrue_meta_security: { captcha_token: undefined },
     }),

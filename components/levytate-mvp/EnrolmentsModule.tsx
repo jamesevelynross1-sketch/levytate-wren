@@ -117,7 +117,7 @@ export function EnrolmentsModule() {
           placeholder="Search learner, programme or status"
           actionLabel="Create enrolment"
           onAction={() => setDraft(blank())}
-          filters={<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-lg border border-[#102c3d]/[0.09] bg-white px-3 text-sm font-semibold"><option>All</option>{enrolmentStatuses.map((item) => <option key={item}>{item}</option>)}</select>}
+          filters={<select aria-label="Enrolment status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="lt-control h-11 min-w-0 w-full px-3 text-sm font-medium"><option>All</option>{enrolmentStatuses.map((item) => <option key={item}>{item}</option>)}</select>}
         />
 
         {visible.length ? (

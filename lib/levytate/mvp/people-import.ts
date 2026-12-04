@@ -15,13 +15,28 @@ export type PeopleImportRow = {
 };
 
 export type PeopleImportResult = { rows: PeopleImportRow[]; issues: Array<{ sourceRow: number; message: string }> };
+
+/** Opens cleanly in Excel, Numbers and Google Sheets without carrying real staff data. */
+export const peopleImportTemplateHeaders = [
+  "name", "work email", "job title", "department", "employee number",
+  "site", "manager email", "platform role", "status",
+] as const;
+
+export const peopleImportCsvTemplate = "\uFEFF" + peopleImportTemplateHeaders.join(",") + "\r\n";
+
+/** Excel and Sheets copy rows as tab-separated text; accept that directly. */
+export function parsePeopleSpreadsheetText(input: string): PeopleImportResult {
+  const clean = input.replace(/^\uFEFF/, "");
+  const firstLine = clean.split(/\r\n|\n|\r/, 1)[0] ?? "";
+  return parsePeopleCsv(clean, firstLine.includes("\t") ? "\t" : ",");
+}
 const roleValues = new Set<PeopleImportRow["platformRole"]>(["Employee", "Line Manager", "Department Head", "Apprenticeship Lead"]);
 
-export function parsePeopleCsv(csv: string): PeopleImportResult {
+export function parsePeopleCsv(csv: string, delimiter: "," | "\t" = ","): PeopleImportResult {
   let table: string[][];
-  try { table = parseCsv(csv.replace(/^\uFEFF/, "")); }
+  try { table = parseCsv(csv.replace(/^\uFEFF/, ""), delimiter); }
   catch { return { rows: [], issues: [{ sourceRow: 1, message: "The CSV contains an invalid or unclosed quoted field." }] }; }
-  if (table.length < 2) return { rows: [], issues: [{ sourceRow: 1, message: "The CSV contains no employee rows." }] };
+  if (table.length < 2) return { rows: [], issues: [{ sourceRow: 1, message: "No employee rows were found. Include a heading row and at least one employee." }] };
   if (table.length > 501) return { rows: [], issues: [{ sourceRow: 1, message: "Import no more than 500 employees at a time." }] };
   const headers = table[0].map(normaliseHeader);
   if (new Set(headers).size !== headers.length || headers.some((header) => !header)) return { rows: [], issues: [{ sourceRow: 1, message: "Column headings must be non-empty and unique." }] };
@@ -58,7 +73,20 @@ export function parsePeopleCsv(csv: string): PeopleImportResult {
 
 function normaliseHeader(value: string) {
   const header = value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-  const aliases: Record<string, string> = { "employee name": "name", "full name": "name", "work email": "email", "employee email": "email", role: "job title", position: "job title", team: "department", "employee ref": "employee number", "employee reference": "employee number", location: "site", "line manager email": "manager email", "levytate role": "platform role" };
+  const aliases: Record<string, string> = {
+    "employee name": "name", "full name": "name", "staff name": "name",
+    "work email": "email", "employee email": "email", "email address": "email",
+    "work e mail": "email", "business email": "email", "business email address": "email",
+    role: "job title", position: "job title", title: "job title", "job role": "job title",
+    "position title": "job title", team: "department", "team name": "department",
+    function: "department", division: "department", "business unit": "department",
+    "employee ref": "employee number", "employee reference": "employee number",
+    "employee id": "employee number", "employee code": "employee number", "payroll number": "employee number",
+    location: "site", office: "site", "work location": "site", "site name": "site",
+    "line manager email": "manager email", "managers email": "manager email",
+    "supervisor email": "manager email", "reports to email": "manager email",
+    "levytate role": "platform role", "access role": "platform role",
+  };
   return aliases[header] ?? header;
 }
 
@@ -80,7 +108,7 @@ export function preparePeopleImport(result: PeopleImportResult, existing: readon
   return employees;
 }
 
-function parseCsv(value: string) {
+function parseCsv(value: string, delimiter: "," | "\t" = ",") {
   const rows: string[][] = []; let row: string[] = []; let cell = ""; let quoted = false; let closed = false;
   for (let i = 0; i < value.length; i++) {
     const char = value[i];
@@ -91,7 +119,7 @@ function parseCsv(value: string) {
       continue;
     }
     if (char === '"') { if (cell || closed) throw new Error("quote"); quoted = true; }
-    else if (char === ",") { row.push(cell); cell = ""; closed = false; }
+    else if (char === delimiter) { row.push(cell); cell = ""; closed = false; }
     else if (char === "\n" || char === "\r") {
       if (char === "\r" && value[i + 1] === "\n") i++;
       row.push(cell); rows.push(row); row = []; cell = ""; closed = false;
