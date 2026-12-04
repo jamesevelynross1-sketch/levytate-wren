@@ -46,6 +46,9 @@ describe("dedicated staging demonstration sign-in boundary", () => {
     vi.stubEnv("LEVYTATE_DEMO_ROLE_SWITCHER_SECRET", "fictional-controller-test-secret-never-a-credential");
     authority.select.mockImplementation(async (_config, table: string, query: URLSearchParams) => {
       if (table === "levytate_organisations") return [{ id: organisationId, workspace_template: "levytate-sales-demo-v1", status: "Active" }];
+      if (table === "levytate_employees" && query.get("organisation_id") === `eq.${organisationId}` && query.get("status") === "eq.Active") {
+        return [{ email: "manager.demo@levytate.test" }, { email: "employee.demo@levytate.test" }];
+      }
       if (table === "levytate_users") return [
         { id: "admin", organisation_id: organisationId, email: "admin.demo@levytate.test", role: "Employer Admin", active: true },
         { id: "manager", organisation_id: organisationId, email: "manager.demo@levytate.test", role: "Line Manager", active: true },
@@ -53,6 +56,15 @@ describe("dedicated staging demonstration sign-in boundary", () => {
       ].filter((row) => query.get("email") === `eq.${row.email}`);
       throw new Error("Unexpected demo fixture table");
     });
+  });
+
+  it.each(["manager.demo@levytate.test", "employee.demo@levytate.test"])("explains the missing People record on direct sign-in for %s", async (email) => {
+    const original = authority.select.getMockImplementation()!;
+    authority.select.mockImplementation((config, table, query) => table === "levytate_employees" ? [] : original(config, table, query));
+    const response = await POST(request(email));
+    expect(response.status).toBe(409);
+    expect(response.headers.has("set-cookie")).toBe(false);
+    expect((await response.json()).message).toContain(email);
   });
 
   it.each(["admin.demo@levytate.test", "manager.demo@levytate.test", "employee.demo@levytate.test"])("issues both cookies after validating prepared %s", async (email) => {
