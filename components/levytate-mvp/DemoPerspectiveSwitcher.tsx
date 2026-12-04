@@ -2,9 +2,10 @@
 
 import { Check, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type {
-  DemoPerspectiveId,
-  DemoRoleSwitcherState,
+import {
+  demoPeopleSetupMessage,
+  type DemoPerspectiveId,
+  type DemoRoleSwitcherState,
 } from "@/lib/levytate/demo-role-switcher";
 
 export type DemoPerspectiveController = {
@@ -14,7 +15,7 @@ export type DemoPerspectiveController = {
   switchPerspective: (perspective: DemoPerspectiveId) => Promise<void>;
 };
 
-export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
+export function useDemoPerspectiveSwitcher(menuOpen: boolean): DemoPerspectiveController {
   const [state, setState] = useState<DemoRoleSwitcherState | null>(null);
   const [switchingTo, setSwitchingTo] = useState<DemoPerspectiveId | null>(null);
   const [error, setError] = useState("");
@@ -28,16 +29,19 @@ export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
           credentials: "same-origin",
           signal: controller.signal,
         });
-        if (response.status === 404 || !response.ok) return;
+        if (!response.ok) {
+          if (response.status === 404 && !controller.signal.aborted) setState(null);
+          return;
+        }
         const payload = await response.json() as { switcher?: DemoRoleSwitcherState };
-        if (payload.switcher?.enabled) setState(payload.switcher);
+        if (payload.switcher?.enabled && !controller.signal.aborted) setState(payload.switcher);
       } catch (cause) {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) setState(null);
       }
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!state || state.requiresReauthentication) return;
@@ -51,7 +55,7 @@ export function useDemoPerspectiveSwitcher(): DemoPerspectiveController {
     if (!state || perspective === state.currentPerspective || switchingTo) return;
     if (state.requiresReauthentication || state.expiresAt <= Date.now()) {
       setState({ ...state, requiresReauthentication: true });
-      setError("Sign in again to restart the 30-minute demo session. Your saved demonstration records are retained.");
+      setError("Sign in again to switch demo roles.");
       return;
     }
     setSwitchingTo(perspective);
@@ -110,13 +114,14 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
         {state.options.map((option) => {
           const selected = option.id === state.currentPerspective;
           const pending = option.id === switchingTo;
+          const awaitingPeopleRecord = state.awaitingPeopleRecords?.includes(option.id);
           return (
             <button
               key={option.id}
               role="menuitemradio"
               aria-checked={selected}
               type="button"
-              disabled={selected || Boolean(switchingTo) || state.requiresReauthentication}
+              disabled={selected || Boolean(switchingTo) || state.requiresReauthentication || awaitingPeopleRecord}
               onClick={() => void switchPerspective(option.id)}
               className={`flex min-h-12 w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#159b8f]/20 disabled:cursor-default ${selected ? "bg-[#eaf5f1] text-[#102c3d]" : "text-[#102c3d]/72 hover:bg-[#f4f8f5]"}`}
             >
@@ -125,7 +130,7 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
               </span>
               <span className="min-w-0">
                 <span className="block text-xs font-semibold">{option.label}{selected ? " — selected" : ""}</span>
-                <span className="mt-0.5 block text-[10px] leading-4 text-[#102c3d]/48">{option.description}</span>
+                <span className="mt-0.5 block text-[10px] leading-4 text-[#102c3d]/48">{awaitingPeopleRecord ? demoPeopleSetupMessage(option.id) : option.description}</span>
               </span>
             </button>
           );
@@ -141,7 +146,7 @@ export function DemoPerspectiveMenu({ controller }: { controller: DemoPerspectiv
       </div>
       <div className="mx-2 mt-3 rounded-xl bg-[#f4f8f5] px-3 py-2 text-[11px] leading-5 text-[#102c3d]/70" role="status" aria-live="polite">
         {state.requiresReauthentication
-          ? <p>Role switching has expired. Your saved demonstration records are retained. Save any open changes, then sign in again.</p>
+          ? <p>Sign in again to switch demo roles. Save any open changes first.</p>
           : <p>Role switching is available until {new Date(state.expiresAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Each sign-in starts a new 30-minute demo session.</p>}
         <a href="/levytate/login" className="mt-1 inline-flex min-h-9 items-center rounded font-semibold text-[#0b6f63] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]">{state.requiresReauthentication ? "Sign in again to continue the demo" : "Return to demonstration sign-in"}</a>
       </div>

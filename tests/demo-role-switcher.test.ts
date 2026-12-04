@@ -6,6 +6,7 @@ const fixture = vi.hoisted(() => ({
   config: { url: "https://njyxfjkzbprowhnuwcud.supabase.co", serviceRoleKey: "fictional-test-only" },
   memberships: [] as Array<{ id: string; organisation_id: string; email: string; role: string; active: boolean }>,
   organisations: [] as Array<{ id: string; workspace_template: string; status: string }>,
+  people: [] as Array<{ organisation_id: string; email: string; status: string }>,
   select: vi.fn(),
   insert: vi.fn(),
   session: vi.fn(),
@@ -59,9 +60,15 @@ beforeEach(() => {
     { id: "employee", organisation_id: organisationId, email: employeeEmail, role: "Employee", active: true },
   ];
   fixture.organisations = [{ id: organisationId, workspace_template: "levytate-sales-demo-v1", status: "Active" }];
+  fixture.people = [managerEmail, employeeEmail].map((email) => ({ organisation_id: organisationId, email, status: "Active" }));
   fixture.select.mockReset().mockImplementation(async (_config, table: string, query: URLSearchParams) => {
     if (table === "levytate_users") return fixture.memberships.filter((row) => query.get("email") === `eq.${row.email}`);
     if (table === "levytate_organisations") return fixture.organisations.filter((row) => query.get("id") === `eq.${row.id}`);
+    if (table === "levytate_employees") {
+      expect(query.get("select")).toBe("email");
+      expect(query.get("or")).toBe(`(email.ilike.${managerEmail},email.ilike.${employeeEmail})`);
+      return fixture.people.filter((person) => query.get("organisation_id") === `eq.${person.organisation_id}` && query.get("status") === `eq.${person.status}`);
+    }
     throw new Error(`Unexpected fixture table ${table}`);
   });
   fixture.insert.mockReset().mockResolvedValue([]);
@@ -169,10 +176,52 @@ describe("scoped hosted sales demonstration", () => {
     expect(state).toMatchObject({ currentRole: "Employee", requiresReauthentication: true, expiresAt: 0 });
     expect(fixture.session).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(createElement(DemoPerspectiveMenu, { controller: { state, switchingTo: null, error: "", switchPerspective: vi.fn() } }));
-    expect(html).toContain("Role switching has expired");
+    expect(html).toContain("Sign in again to switch demo roles.");
     expect(html).toContain("Sign in again to continue the demo");
     expect(html.match(/disabled=""/g)).toHaveLength(3);
     expect(renderToStaticMarkup(createElement(DemoModeIndicator, { state }))).toContain("Demo mode");
+  });
+
+  it("shows sign-in choices after the demo organisation is replaced and requires a fresh controller", async () => {
+    const actor = session();
+    const previous = await createDemoControllerAuthorisation(actor);
+    vi.stubEnv("LEVYTATE_DEMO_ORGANISATION_ID", differentOrganisation);
+    fixture.organisations[0].id = differentOrganisation;
+    fixture.memberships.forEach((member) => { member.organisation_id = differentOrganisation; });
+    const state = await getDemoRoleSwitcherState(actor, previous);
+    expect(state).toMatchObject({ currentRole: "Employer Admin", requiresReauthentication: true, expiresAt: 0 });
+    expect(state.options.map((option) => option.role)).toEqual(["Employer Admin", "Line Manager", "Employee"]);
+    await expect(switchDemoPerspective(actor, previous, "line_manager")).rejects.toMatchObject({ status: 401 });
+    expect(fixture.session).not.toHaveBeenCalled();
+    fixture.memberships[2].active = false;
+    await expect(getDemoRoleSwitcherState(actor, previous)).rejects.toMatchObject({ code: "unauthorised" });
+  });
+
+  it("shows both roles in a blank workspace and enables each when its active local People record is imported", async () => {
+    const actor = session();
+    const token = await createDemoControllerAuthorisation(actor);
+    fixture.people = [
+      { organisation_id: differentOrganisation, email: managerEmail, status: "Active" },
+      { organisation_id: organisationId, email: employeeEmail, status: "Archived" },
+    ];
+    const state = await getDemoRoleSwitcherState(actor, token);
+    expect(state.awaitingPeopleRecords).toEqual(["line_manager", "employee"]);
+    await expect(assertSalesDemoLoginAccess(adminEmail)).resolves.toBeUndefined();
+    await expect(assertSalesDemoLoginAccess(managerEmail)).rejects.toMatchObject({ status: 409 });
+    const html = renderToStaticMarkup(createElement(DemoPerspectiveMenu, { controller: { state, switchingTo: null, error: "", switchPerspective: vi.fn() } }));
+    expect(html).toContain("Sam Carter");
+    expect(html).toContain("Taylor Reed");
+    expect(html.match(/disabled=""/g)).toHaveLength(3);
+    await expect(switchDemoPerspective(actor, token, "line_manager")).rejects.toMatchObject({ status: 409 });
+    expect(fixture.session).not.toHaveBeenCalled();
+    expect(fixture.insert).toHaveBeenCalledTimes(1); // Initial controller only.
+    fixture.people.push({ organisation_id: organisationId, email: managerEmail, status: "Active" });
+    expect((await getDemoRoleSwitcherState(actor, token)).awaitingPeopleRecords).toEqual(["employee"]);
+    await expect(assertSalesDemoLoginAccess(managerEmail)).resolves.toBeUndefined();
+    await expect(switchDemoPerspective(actor, token, "line_manager")).resolves.toMatchObject({ state: { currentRole: "Line Manager" } });
+    fixture.people[1].status = "Active";
+    expect((await getDemoRoleSwitcherState(actor, token)).awaitingPeopleRecords).toEqual([]);
+    await expect(switchDemoPerspective(actor, token, "employee")).resolves.toMatchObject({ state: { currentRole: "Employee" } });
   });
 
   it("rejects a forged signature and cannot use expiry guidance to read another tenant", async () => {

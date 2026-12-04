@@ -41,8 +41,15 @@ export type DemoRoleSwitcherState = {
   expiresAt: number;
   options: readonly DemoPerspectiveOption[];
   requiresReauthentication?: boolean;
+  awaitingPeopleRecords?: readonly DemoPerspectiveId[];
 };
 
 export function isDemoPerspectiveId(value: unknown): value is DemoPerspectiveId {
   return [...demoPerspectiveOptions, ...salesDemoPerspectiveOptions].some((option) => option.id === value);
+}
+
+export function demoPeopleSetupMessage(perspective: DemoPerspectiveId) {
+  return perspective === "line_manager"
+    ? "Add or import Sam Carter (manager.demo@levytate.test) in the Line managers setup step."
+    : "Add or import Taylor Reed (employee.demo@levytate.test) in the Employees setup step.";
 }

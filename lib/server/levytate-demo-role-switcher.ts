@@ -8,6 +8,7 @@ import {
 } from "@/lib/levytate/config/beta-access";
 import {
   demoPerspectiveOptions,
+  demoPeopleSetupMessage,
   salesDemoPerspectiveOptions,
   isDemoPerspectiveId,
   type DemoPerspectiveId,
@@ -101,10 +102,15 @@ export function isSalesDemoPreviewDeployment() {
 export async function assertSalesDemoLoginAccess(email: string) {
   if (!isSalesDemoPreviewDeployment()) return;
   const runtime = assertRuntimeEnabled();
-  if (runtime.scope !== "sales-staging" || !perspectiveForEmail(email, runtime)) {
+  const perspective = perspectiveForEmail(email, runtime);
+  if (runtime.scope !== "sales-staging" || !perspective) {
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "Use one of the three prepared demonstration accounts.", 403);
   }
-  await loadDemoMembershipCluster(normaliseBetaEmail(email), runtime);
+  const cluster = await loadDemoMembershipCluster(normaliseBetaEmail(email), runtime);
+  if (perspective !== "employer_admin") {
+    const awaitingPeopleRecords = await findUnlinkedDemoPerspectives(runtime, cluster.organisationId);
+    assertDemoPersonIsReady(awaitingPeopleRecords, perspective);
+  }
 }
 
 function getDemoRuntime(): DemoRuntime | null {
@@ -165,13 +171,15 @@ export async function getDemoRoleSwitcherState(
   const runtime = assertRuntimeEnabled();
   // A valid fixed demo identity may still read re-entry guidance after its
   // controller cookie expires. This grants no authority to switch roles.
-  if (runtime.scope === "sales-staging" && !readControllerAuthorisation(controllerToken)) {
+  const controller = readControllerAuthorisation(controllerToken);
+  if (runtime.scope === "sales-staging" && controller?.organisationId !== runtime.organisationId) {
     const currentPerspective = assertDemoSession(session, runtime);
     await loadDemoMembershipCluster(normaliseBetaEmail(session.email), runtime);
     return stateFor(runtime, currentPerspective, 0, true);
   }
   const context = await validateDemoContext(session, controllerToken);
-  return stateFor(context.runtime, context.currentPerspective, context.authorisation.expiresAt);
+  const awaitingPeopleRecords = await findUnlinkedDemoPerspectives(context.runtime, context.controller.organisation_id);
+  return { ...stateFor(context.runtime, context.currentPerspective, context.authorisation.expiresAt), awaitingPeopleRecords };
 }
 
 export async function switchDemoPerspective(
@@ -193,6 +201,9 @@ export async function switchDemoPerspective(
     throw new LevyTateDemoRoleSwitcherError("unauthorised", "That demo perspective is unavailable.", 403);
   }
 
+  const awaitingPeopleRecords = await findUnlinkedDemoPerspectives(context.runtime, context.controller.organisation_id);
+  assertDemoPersonIsReady(awaitingPeopleRecords, requestedPerspective);
+
   await auditDemoSwitch(context.controller, "demo.perspective_switched", {
     outcome: "successful",
     fromRole: context.runtime.options.find((option) => option.id === context.currentPerspective)?.role,
@@ -206,7 +217,7 @@ export async function switchDemoPerspective(
 
   return {
     sessionToken,
-    state: stateFor(context.runtime, requestedPerspective, context.authorisation.expiresAt),
+    state: { ...stateFor(context.runtime, requestedPerspective, context.authorisation.expiresAt), awaitingPeopleRecords },
   };
 }
 
@@ -227,7 +238,7 @@ async function validateDemoContext(
 
   const cluster = await loadDemoMembershipCluster(authorisation.controllerEmail, runtime);
   if (cluster.organisationId !== authorisation.organisationId) {
-    throw new LevyTateDemoRoleSwitcherError("unauthorised", "Demo perspectives are unavailable for this session.", 403);
+    throw new LevyTateDemoRoleSwitcherError("unauthorised", "The demonstration workspace has changed. Sign in again to switch roles.", 401);
   }
 
   const currentMembership = cluster.memberships[currentPerspective];
@@ -287,6 +298,28 @@ async function loadDemoMembershipCluster(controllerEmail: string, runtime: DemoR
     memberships,
     organisationId: rows[0].organisation_id,
   };
+}
+
+/** Manager and employee workspace reads require an active People record for the
+ * signed-in email. Keep the current role usable while a fresh employer imports it. */
+async function findUnlinkedDemoPerspectives(runtime: DemoRuntime, organisationId: string): Promise<DemoPerspectiveId[]> {
+  if (runtime.scope !== "sales-staging") return [];
+  const roles = ["line_manager", "employee"] as const;
+  const matches = roles.map((role) => `email.ilike.${personaEmails[role]}`).join(",");
+  const people = await supabaseSelect<{ email: string }>(requireSupabase(), "levytate_employees", new URLSearchParams({
+    select: "email",
+    organisation_id: `eq.${organisationId}`,
+    status: "eq.Active",
+    or: `(${matches})`,
+  }));
+  const linked = new Set(people.map((person) => normaliseBetaEmail(person.email)));
+  return roles.filter((role) => !linked.has(personaEmails[role]));
+}
+
+function assertDemoPersonIsReady(awaitingPeopleRecords: readonly DemoPerspectiveId[], perspective: DemoPerspectiveId) {
+  if (awaitingPeopleRecords.includes(perspective)) {
+    throw new LevyTateDemoRoleSwitcherError("invalid_request", demoPeopleSetupMessage(perspective), 409);
+  }
 }
 
 async function loadSingleActiveMembership(email: string) {

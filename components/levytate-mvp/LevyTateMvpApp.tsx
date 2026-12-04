@@ -229,7 +229,7 @@ function MvpAppShell({ initialManagerDirectReportDetail, enableSalesDemoFinance 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [addOnsOpen, setAddOnsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const demoPerspective = useDemoPerspectiveSwitcher();
+  const demoPerspective = useDemoPerspectiveSwitcher(accountMenuOpen);
   const deepLinkHandled = useRef(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
