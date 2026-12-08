@@ -30,9 +30,17 @@ export function PlatformVerification() {
     <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-3xl border border-[#102c3d]/10 bg-white p-8 shadow-lg">
       <ShieldCheck className="text-[#087c73]" aria-hidden="true" size={30} />
       <h1 className="text-2xl font-semibold tracking-tight">Verify administrator access</h1>
-      {factor?.secret ? <div className="space-y-3"><p>Add LevyTate to your authenticator using the setup key or QR code.</p>
-        {factor.qr && <Image unoptimized alt="Scan to add LevyTate to your authenticator" width={160} height={160} src={factor.qr} />}
-        <code className="block select-all break-all rounded-xl bg-[#f4f8f7] p-3">{factor.secret}</code></div> : !factor && <p>Use your authenticator to open client administration.</p>}
+      {factor?.qr && <div className="space-y-4">
+        <p>Open your authenticator app, choose <strong>Add account</strong> and scan this QR code.</p>
+        <div className="mx-auto w-fit max-w-full rounded-xl border border-[#102c3d]/10 bg-white p-1">
+          <Image unoptimized loading="eager" alt="LevyTate authenticator setup QR code" width={256} height={256} src={factor.qr} className="h-auto max-w-full" />
+        </div>
+        <details className="text-sm"><summary className="cursor-pointer font-medium text-[#087c73]">Can’t scan? Enter a setup key</summary>
+          <p className="mt-2">Choose a time-based key in your authenticator.</p>
+          <code className="mt-2 block select-all break-all rounded-xl bg-[#f4f8f7] p-3">{factor.secret}</code>
+        </details>
+      </div>}
+      {!factor && <p>Use your authenticator to open client administration.</p>}
       {factor && <label className="block font-medium">Six-digit code<input className="mt-2 block w-full rounded-xl border p-3 tracking-widest" value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,"").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>}
       {error && <p role="alert" className="text-sm text-[#a0394a]">{error}</p>}
       <button disabled={busy || !ready} className="min-h-11 w-full rounded-full bg-[#102c3d] px-5 font-semibold text-white disabled:opacity-60">{busy?"Verifying…":factor?"Verify and open administration":"Continue with authenticator"}</button>

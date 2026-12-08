@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { chromium } from "playwright";
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
 import { waitForCapturedLink } from "./release-captured-auth-link.mjs";
 
 const root = process.env.RELEASE_LOCAL_RUNTIME;
@@ -108,7 +110,19 @@ try {
     throw new CheckFailure("enrolment HTTP "+begin.status()+" "+(labels.get(message) ?? "other")+" "+(/^(identity|enrolment|challenge)-(connection|provider|rejected)$|^(security-controls|directory|verification)$/.test(reference ?? "") ? reference : "unspecified"));
   }
   check(true, "authenticator enrolment response received");
-  const setup=await page.locator("code").innerText({timeout:15000});
+  const qrImage = page.getByRole("img", {name:"LevyTate authenticator setup QR code"});
+  await qrImage.waitFor();
+  check(!await page.locator("code").isVisible(), "manual authenticator key stays hidden on first display");
+  // Decode only pixels from the fictional browser in memory. Never persist this image or URI.
+  const pixels = PNG.sync.read(await qrImage.screenshot({timeout:15000}));
+  const scanned = jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
+  if (!scanned) throw new CheckFailure("authenticator QR could not be scanned");
+  const account = new URL(scanned.data);
+  const setup = account.searchParams.get("secret");
+  check(account.protocol === "otpauth:" && account.hostname === "totp" && account.searchParams.get("issuer") === "LevyTate"
+    && decodeURIComponent(account.pathname) === "/LevyTate:"+email && /^[A-Z2-7]+$/.test(setup ?? ""), "displayed QR scans as the invited LevyTate authenticator account");
+  await page.getByText("Can’t scan? Enter a setup key").click();
+  check(await page.locator("code").innerText() === setup, "manual fallback matches the scanned factor");
   await page.getByLabel("Six-digit code").fill(totp(setup));
   const verified=page.waitForResponse(r=>r.url().endsWith("/api/levytate-auth/platform-verification")&&r.request().method()==="POST");
   await page.getByRole("button",{name:"Verify and open administration"}).click();

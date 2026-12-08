@@ -1,4 +1,5 @@
 import "server-only";
+import QRCode from "qrcode";
 import { createLevyTateBetaSession, normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
 import { findAuthIdentityByEmail } from "@/lib/server/levytate-auth-directory";
 import { getLevyTateSupabaseConfig, supabaseFetchJson, supabaseSelect } from "@/lib/server/levytate-supabase";
@@ -81,10 +82,18 @@ export async function beginPlatformVerification(access: string) {
   if (enrolled) return { factorId: enrolled.id, secret: null, qr: null };
   // Losing the enrolled device after initial binding requires operator recovery.
   if (bound) throw new PlatformVerificationError("Contact the platform owner to recover your authenticator.", 403);
-  const created = await userAuth<{id: string; totp: {secret: string; qr_code?:string}}>("factors", access, {factor_type:"totp",issuer:"LevyTate",friendly_name:`LevyTate ${crypto.randomUUID().slice(0,8)}`});
-  const svg = created.totp.qr_code;
-  const qr = svg && svg.length < 100000 && svg.includes("<svg") ? "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64") : null;
-  return { factorId: created.id, secret: created.totp.secret, qr };
+  const created = await userAuth<{id: string; totp: {secret: string}}>("factors", access, {
+    factor_type: "totp", issuer: "LevyTate", friendly_name: `LevyTate ${crypto.randomUUID().slice(0,8)}`,
+  });
+  const secret = created.totp?.secret;
+  if (!user.email || typeof secret !== "string" || !/^[A-Z2-7]{16,128}$/.test(secret)) {
+    throw new PlatformVerificationError("A fresh authenticator setup could not be prepared. Sign in again.", 503);
+  }
+  // Generate the QR locally from the same newly enrolled factor that GoTrue will verify.
+  const parameters = new URLSearchParams({secret, issuer: "LevyTate", algorithm: "SHA1", digits: "6", period: "30"});
+  const uri = `otpauth://totp/LevyTate:${encodeURIComponent(user.email)}?${parameters}`;
+  const qr = await QRCode.toDataURL(uri, {type: "image/png", errorCorrectionLevel: "M", margin: 4, scale: 8});
+  return {factorId: created.id, secret, qr};
 }
 
 export async function verifyPlatformCode(access: string, factorId: string, code: string) {
