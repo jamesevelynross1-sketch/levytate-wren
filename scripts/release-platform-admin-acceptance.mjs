@@ -66,6 +66,20 @@ try {
   await page.waitForURL(url=>url.pathname==="/levytate/platform/verify");
   check(new URL(page.url()).pathname==="/levytate/platform/verify","email proof leads to authenticator");
   check((await context.request.get(app+"/api/levytate-platform/workspaces")).status()===401,"client directory requires second factor");
+  check(sql(`select not public.levytate_claim_email_callback(s.id,u.id,repeat('0',64)) from auth.sessions s join auth.users u on u.id=s.user_id where u.email='${email}' order by s.created_at desc limit 1`) === "t", "confirmed email session cannot be claimed by a second browser");
+  phase="recovering a verified email with a pending platform designation";
+  await context.clearCookies();
+  await page.goto(app + "/levytate/auth/callback?utm_source=mail");
+  await page.getByText("This link is incomplete or has expired. Request a fresh sign-in link.").waitFor();
+  check(true, "missing credentials explain how to recover even with email tracking parameters");
+  const retryAfter = Date.now();
+  check((await post("/api/levytate-auth/request", {email})).ok(), "confirmed owner can request sign-in while MFA enrolment is pending");
+  const retryLink = await waitForCapturedLink(mailpit.origin,email,app,retryAfter,new URL(state.env.API_URL).origin,"magiclink");
+  await page.goto(retryLink);
+  await page.getByLabel("Invited email address").fill(email);
+  await page.getByRole("button",{name:"Continue securely"}).click();
+  await page.waitForURL(url=>url.pathname==="/levytate/platform/verify");
+  check((await context.request.get(app+"/api/levytate-platform/workspaces")).status()===401, "fresh magic link restores the pending MFA challenge without administrator access");
   phase="authenticator enrolment";
   const enrolled = page.waitForResponse(r => r.url().endsWith("/api/levytate-auth/platform-verification") && r.request().method() === "POST", {timeout:30000});
   await page.getByRole("button",{name:"Continue with authenticator"}).click();
@@ -119,7 +133,7 @@ try {
   const customerAfter = Date.now();
   const sent = await post("/api/levytate-platform/workspaces",{action:"invite_user",userId:clientLead.id,
     requestId:randomUUID(),expectedGeneration:clientLead.invitationGeneration});
-  check(sent.ok(), "manager-issued customer invitation captured locally");
+  check(sent.ok(), "administrator-issued customer invitation captured locally");
   const customerLink = await waitForCapturedLink(mailpit.origin,clientLead.email,app,customerAfter,new URL(state.env.API_URL).origin);
   const customer = await browser.newContext();
   try {

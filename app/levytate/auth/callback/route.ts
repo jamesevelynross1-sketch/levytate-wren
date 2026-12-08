@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   let url: URL;
   try { url = applicationRequestUrl(request); }
   catch { return NextResponse.json({ message: "Unrecognised application host." }, { status: 403 }); }
-  if (!url.search) {
+  if (!url.searchParams.has("token_hash")) {
     const page = confirmationPage();
     const existing = (await cookies()).get(handoffCookie())?.value;
     const nonce = existing && /^[0-9a-f]{64}$/.test(existing) ? existing : randomBytes(32).toString("hex");

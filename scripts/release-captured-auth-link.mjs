@@ -1,4 +1,4 @@
-export async function waitForCapturedLink(mailpit, email, appOrigin, after, providerOrigin) {
+export async function waitForCapturedLink(mailpit, email, appOrigin, after, providerOrigin, expectedType) {
   for (let attempt = 0; attempt < 40; attempt++) {
     const list = await fetch(`${mailpit}/api/v1/messages`).then((response) => response.json());
     const message = list.messages?.find((item) => item.To?.some((to) => to.Address === email) && new Date(item.Created).getTime() >= after - 1000);
@@ -9,14 +9,15 @@ export async function waitForCapturedLink(mailpit, email, appOrigin, after, prov
       const link = links.find((candidate) => {
         try {
           const url = new URL(candidate);
+          if (expectedType && url.searchParams.get("type") !== expectedType) return false;
           if (providerOrigin) return url.origin === providerOrigin && url.pathname === "/auth/v1/verify"
             && url.searchParams.get("redirect_to") === appOrigin + "/levytate/auth/callback" && url.searchParams.has("token");
           return url.origin === appOrigin && url.pathname === "/levytate/auth/callback" && url.searchParams.has("token_hash");
         }
         catch { return false; }
       });
-      if (!link) throw new Error("Captured email lacks the approved app callback template");
-      return link;
+      if (link) return link;
+      if (!expectedType) throw new Error("Captured email lacks the approved app callback template");
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
