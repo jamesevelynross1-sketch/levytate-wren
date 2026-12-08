@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHmac, randomUUID } from "node:crypto";
+import { chromium } from "playwright";
+import { waitForCapturedLink } from "./release-captured-auth-link.mjs";
+
+const root = process.env.RELEASE_LOCAL_RUNTIME;
+if (!/^\/tmp\/levytate-release-runtime\.[a-zA-Z0-9]+$/.test(root ?? "") || process.env.VERCEL_ENV) throw Error("Disposable local runtime required");
+const state = JSON.parse(readFileSync(root + "/private-stack-state.json","utf8"));
+const fixture = JSON.parse(readFileSync(root + "/fixture-manifest.json","utf8"));
+const db = new URL(state.env.DB_URL), mailpit = new URL(state.env.MAILPIT_URL);
+if (!fixture.synthetic || fixture.environment !== "local" || !/^[a-f0-9-]{36}$/.test(fixture.run)
+  || [db,mailpit,new URL(state.env.API_URL)].some(url=>url.hostname !== "127.0.0.1")) throw Error("Fictional loopback fixture required");
+const email = `release.${fixture.run}.platform@example.test`;
+const app = "http://localhost:3107";
+function sql(input) {
+  const result = spawnSync(process.env.RELEASE_PSQL ?? "/usr/bin/psql",["-XAtq","-v","ON_ERROR_STOP=1"],{
+    input, encoding:"utf8", env:{...process.env,PGHOST:db.hostname,PGPORT:db.port,PGUSER:db.username,PGPASSWORD:db.password,PGDATABASE:db.pathname.slice(1)},
+  });
+  if (result.status !== 0) throw Error("Synthetic platform schema or fixture failed");
+  return result.stdout.trim();
+}
+sql(readFileSync("supabase/pilot-migrations/20261208140000_platform_administrator_identity.sql","utf8"));
+sql(readFileSync("supabase/pilot-migrations/20261208141000_platform_session_liveness.sql","utf8"));
+sql("notify pgrst, 'reload schema'");
+sql(`insert into public.levytate_organisations(name,slug,workspace_template) values('Synthetic platform','levytate-internal','levytate-platform') on conflict(slug) do nothing;
+insert into public.levytate_users(organisation_id,email,display_name,role,access_level,active,auth_binding_status)
+select id,'${email}','Synthetic platform admin','Platform Admin','beta_admin',true,'pending' from public.levytate_organisations where slug='levytate-internal';`);
+
+function totp(secret) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...secret.replace(/=+$/,"").toUpperCase()].map(char=>{
+    const index=alphabet.indexOf(char); if(index<0) throw Error("Invalid synthetic authenticator setup");
+    return index.toString(2).padStart(5,"0");
+  }).join("");
+  const key=Buffer.from((bits.match(/.{8}/g)??[]).map(byte=>parseInt(byte,2)));
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const hash=createHmac("sha1",key).update(counter).digest();
+  return String((hash.readUInt32BE(hash[hash.length-1]&15)&0x7fffffff)%1000000).padStart(6,"0");
+}
+const browser = await chromium.launch();
+const context = await browser.newContext();
+const page = await context.newPage();
+class CheckFailure extends Error {}
+function check(ok,label) { if(!ok) throw new CheckFailure(label); console.log("PASS platform administration: "+label); }
+const post=(path,data)=>context.request.post(app+path,{data,headers:{Origin:app}});
+let phase="local email request";
+try {
+  const after=Date.now();
+  check((await post("/api/levytate-auth/request",{email})).ok(),"designated sign-in accepted");
+  const link = await waitForCapturedLink(mailpit.origin,email,app,after);
+  // Never print or retain an action link, TOTP key, code or session cookie.
+  phase="email confirmation";
+  await page.goto(link);
+  check(new URL(page.url()).pathname==="/levytate/platform/verify","email proof leads to authenticator");
+  check((await context.request.get(app+"/api/levytate-platform/workspaces")).status()===401,"client directory requires second factor");
+  phase="authenticator enrolment";
+  await page.getByRole("button",{name:"Continue with authenticator"}).click();
+  const setup=await page.locator("code").innerText({timeout:15000});
+  await page.getByLabel("Six-digit code").fill(totp(setup));
+  const verified=page.waitForResponse(r=>r.url().endsWith("/api/levytate-auth/platform-verification")&&r.request().method()==="POST");
+  await page.getByRole("button",{name:"Verify and open administration"}).click();
+  check((await verified).status()===200,"authenticator verified and privileged session issued");
+  phase="client administration";
+  check((await context.request.get(app+"/api/levytate-platform/workspaces")).ok(),"verified administrator can list clients");
+  for (const label of ["alpha","bravo"]) {
+    const response=await post("/api/levytate-platform/workspaces",{action:"create_workspace",requestId:randomUUID(),name:"Synthetic "+label,workspaceName:label,primaryContact:"Synthetic lead",contactEmail:`release.${fixture.run}.${label}@example.test`,initialRole:"Apprenticeship Lead"});
+    check(response.status()===201,`administrator creates separate ${label} workspace`);
+    const {workspace}=await response.json();
+    check(workspace.users.length===1&&!workspace.users[0].active&&workspace.users[0].invitationStatus==="not_requested","new client account remains invitation gated");
+  }
+  const refresh=await post("/api/levytate-auth/session",{});
+  check(refresh.ok(),"refreshed session retains verified administrator scope");
+  // Exercise the normal application page on loopback, where /app is a production-host rewrite.
+  await page.goto(app+"/levytate/app?module=Home");
+  await page.getByRole("heading",{name:"Client workspaces",exact:true}).waitFor({timeout:30000});
+  await page.getByText("Synthetic alpha",{exact:true}).first().waitFor({timeout:30000});
+  check(true,"client directory renders through the application");
+  sql(`update public.levytate_users set active=false where email='${email}';`);
+  check((await context.request.get(app+"/api/levytate-platform/workspaces")).status()===401,"revocation blocks existing administrator session");
+} catch (error) {
+  // Playwright diagnostics can include one-use callback URLs.
+  console.error("FAIL platform administration at "+phase+" ("+(error instanceof CheckFailure ? error.message : error.name)+")");
+  process.exitCode=1;
+} finally { await browser.close(); }

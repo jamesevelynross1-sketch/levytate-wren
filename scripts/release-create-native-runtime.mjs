@@ -51,6 +51,10 @@ enable_signup = false
 enable_anonymous_sign_ins = false
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.email]
 # CLI 2.122.1 maps this flag to the email-provider switch (Supabase CLI #7055).
 # Public registration remains disabled by auth.enable_signup above.

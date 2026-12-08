@@ -5,7 +5,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "s
 vi.mock("@/lib/server/levytate-authorised-session", () => ({ readAuthorisedLevyTateBetaSession: boundary.session }));
 vi.mock("@/lib/server/levytate-auth-rate-limit", () => ({ checkAuthenticatedWriteLimit: boundary.limit, LevyTateRateLimitStoreError: class extends Error {} }));
 vi.mock("@/lib/server/levytate-client-workspace-admin", () => ({
-  ClientWorkspaceAdminError: class extends Error {}, createClientWorkspace: boundary.write, inviteClientWorkspaceUser: boundary.write,
+  ClientWorkspaceAdminError: class extends Error { constructor(message: string, readonly status: number) { super(message); } }, createClientWorkspace: boundary.write, inviteClientWorkspaceUser: boundary.write,
   listClientWorkspaces: boundary.list, listWorkspaceUsers: boundary.list, provisionClientWorkspaceUser: boundary.write, updateClientWorkspaceUser: boundary.write,
 }));
 vi.mock("@/lib/server/levytate-tenant-lifecycle", () => ({ suspendClientTenant: boundary.write }));
@@ -18,7 +18,7 @@ function request(method: string, body?: unknown, account = "previous@example.tes
 }
 beforeEach(() => {
   vi.resetAllMocks(); vi.stubEnv("VERCEL_ENV", "preview"); vi.stubEnv("VERCEL_URL", "candidate.vercel.app");
-  boundary.session.mockResolvedValue({ email: "current@example.test" }); boundary.limit.mockResolvedValue({ allowed: true });
+  boundary.session.mockResolvedValue({ email: "current@example.test", accessLevel: "beta_admin" }); boundary.limit.mockResolvedValue({ allowed: true });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -34,6 +34,12 @@ describe("retained account-administration forms", () => {
   });
   it.each([employerGet, platformGet])("does not replace a retained account view with another account's data", async (get) => {
     expect((await get(request("GET"))).status).toBe(409); expect(boundary.list).not.toHaveBeenCalled();
+  });
+  it("rejects employer sessions at every platform administration verb", async () => {
+    boundary.session.mockResolvedValue({ email: "current@example.test", accessLevel: "beta_user" });
+    for (const result of [await platformGet(request("GET")), await platformPost(request("POST", {})), await platformPatch(request("PATCH", {}))]) expect(result.status).toBe(403);
+    expect(boundary.write).not.toHaveBeenCalled();
+    expect(boundary.list).not.toHaveBeenCalled();
   });
   it("preserves a confirmed retry for the same normalised account", async () => {
     boundary.write.mockResolvedValue({ id: "confirmed-user" });

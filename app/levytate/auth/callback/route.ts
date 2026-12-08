@@ -1,3 +1,4 @@
+import { platformChallengeCookie, platformVerifyPath } from "@/lib/server/levytate-platform-auth";
 import { NextResponse } from "next/server";
 import { levytateBetaSessionCookie, levytateBetaSessionMaxAge, readLevyTateBetaSession } from "@/lib/levytate/config/beta-access";
 import { levyTateAppHomePath, levyTateEmployerSignInPath, requestHostname } from "@/lib/levytate/hosts";
@@ -18,6 +19,18 @@ export async function GET(request: Request) {
     const rateLimit = await checkCallbackAttemptLimit(request);
     if (!rateLimit.allowed) return failed(url, request, "rate-limited");
     const result = await verifyEmployerMagicLink(url.searchParams.get("token_hash") ?? "", url.searchParams.get("type") ?? "email");
+    if (result.platformVerificationRequired) {
+      const response = NextResponse.redirect(new URL(platformVerifyPath, url.origin));
+      response.headers.set("Cache-Control", "private, no-store");
+      response.headers.set("Referrer-Policy", "no-referrer");
+      setLevyTateAuthCookies(response, request.headers.get("host"), [
+        {name: levytateBetaSessionCookie, value: "", maxAge: 0},
+        {name: levytateSupabaseAccessCookie, value: "", maxAge: 0},
+        {name: levytateSupabaseRefreshCookie, value: "", maxAge: 0},
+        {name: platformChallengeCookie, value: result.access_token, maxAge: 600},
+      ]);
+      return response;
+    }
     const role = normaliseMvpUserRole(result.membership.role);
     const first = getCoreEarlyAccessPolicy(role).modules.find((module) => module.availability === "enabled")?.moduleKey;
     const homePath = levyTateAppHomePath(requestHostname(request.headers.get("host") || url.host));

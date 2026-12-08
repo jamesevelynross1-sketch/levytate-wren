@@ -19,5 +19,10 @@ export function readRequestCookie(cookieHeader: string | null, name: string) {
 }
 
 export async function readRequestLevyTateBetaSession(request: Request) {
-  return readLevyTateBetaSession(readRequestCookie(request.headers.get("cookie"), levytateBetaSessionCookie));
+  const session = await readLevyTateBetaSession(readRequestCookie(request.headers.get("cookie"), levytateBetaSessionCookie));
+  if (process.env.VERCEL_ENV === "production" && session?.accessLevel === "beta_admin") {
+    const { revalidateEmployerSession } = await import("@/lib/server/levytate-auth");
+    return revalidateEmployerSession(session);
+  }
+  return session;
 }

@@ -8,7 +8,12 @@ import { ClientRequestError, readBrowserJson, requireActionKeys, assertAuthentic
 import { applicationRequestUrl } from "@/lib/server/levytate-request-origin";
 import { suspendClientTenant } from "@/lib/server/levytate-tenant-lifecycle";
 
-async function session() { const store = await cookies(); return readAuthorisedLevyTateBetaSession(store.get(levytateBetaSessionCookie)?.value); }
+async function session() {
+  const store = await cookies();
+  const current = await readAuthorisedLevyTateBetaSession(store.get(levytateBetaSessionCookie)?.value);
+  if (current && current.accessLevel !== "beta_admin") throw new ClientWorkspaceAdminError("Platform administrator access required.", 403);
+  return current;
+}
 export async function GET(request: Request) {
   try { const current = await session(); if (!current) return reply({ message: "Unauthorised." }, 401); assertExpectedAccount(request, current.email); return reply({ ok: true, workspaces: await listClientWorkspaces(current) }); }
   catch (error) { return failure(error); }

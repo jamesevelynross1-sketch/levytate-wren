@@ -23,8 +23,8 @@ export function PlatformAdminWorkspacesModule({ onNavigate }: { onNavigate: (mod
     <div className="grid gap-5">
       <section className="rounded-[1.5rem] bg-[#102c3d] p-6 text-white sm:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fe0d2]">Platform administration</p>
-        <h2 className="mt-3 text-2xl font-semibold">Employer workspace support</h2>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-white/68">Administer catalogue, guidance and controlled access. Employer applications, learners and operational decisions are intentionally unavailable in this role.</p>
+        <h2 className="mt-3 text-2xl font-semibold">Client administration</h2>
+        <p className="mt-3 max-w-3xl text-sm leading-7 text-white/68">Create client workspaces, appoint employer contacts and manage account access.</p>
         <p className="mt-5 text-xs font-semibold text-white/55">{meta?.organisationName ?? "LevyTate Internal"} · {meta?.storageMode === "supabase" ? "Persistent platform workspace" : "Fallback support workspace"}</p>
       </section>
       <section className="grid gap-4 md:grid-cols-3">

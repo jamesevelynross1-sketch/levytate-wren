@@ -238,6 +238,23 @@ jobs:
           node scripts/release-local-recovery.mjs
           echo 'PASS: restricted local backup, AES-GCM archive verification and separate restored database; not hosted recovery.'
 
+      - name: Verify permanent platform administrator, TOTP and two independent clients
+        if: github.ref_name == 'release/levytate-core-pilot-001-20261208'
+        env:
+          LEVYTATE_PLATFORM_MFA_REQUIRED: "true"
+        run: |
+          set -euo pipefail
+          node scripts/release-local-command.mjs hook >/dev/null 2>&1 &
+          hook_pid=$!
+          node scripts/release-local-command.mjs app >/dev/null 2>&1 &
+          app_pid=$!
+          trap 'kill "$hook_pid" "$app_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 90); do
+            if curl -fsS --max-time 2 http://127.0.0.1:3107/api/levytate-health/ready >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          node scripts/release-platform-admin-acceptance.mjs
+
       - name: Upload synthetic screenshots only (no session data, logs or credentials)
         if: always() && (github.ref_name == 'codex/levytate-free-staging-20261124' || github.ref_name == 'codex/levytate-finance-visual-qa-20261126' || github.ref_name == 'release/levytate-core-pilot-001-20261208') && env.RELEASE_LOCAL_RUNTIME != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

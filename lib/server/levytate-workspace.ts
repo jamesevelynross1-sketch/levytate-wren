@@ -860,6 +860,16 @@ async function ensureWorkspaceContext(session: LevyTateBetaSession): Promise<Wor
       }),
     )
     : null;
+  if (process.env.VERCEL_ENV === "production" || (process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true" && session.accessLevel === "beta_admin")) {
+    if (session.authMode !== "supabase_email" || !session.authSubject || !existingUser || !existingUser.active
+      || existingUser.auth_subject !== session.authSubject || provisionedOrganisation?.status !== "Active")
+      throw new LevyTateWorkspacePermissionError("Your account has no active workspace.");
+    const platform = existingUser.role === "Platform Admin";
+    if (platform !== (session.accessLevel === "beta_admin") || (platform && (!session.platformAal2
+      || provisionedOrganisation.slug !== "levytate-internal" || provisionedOrganisation.workspace_template === "levytate-client-v1")))
+      throw new LevyTateWorkspacePermissionError("Platform administrator verification is required.");
+    return { organisation: provisionedOrganisation, user: existingUser, warnings: [] };
+  }
   const seed = await deriveOrganisationSeed(session);
 
   const existingOrganisation = provisionedOrganisation ?? await selectOne<OrganisationRow>(

@@ -17,6 +17,9 @@ const fixture=JSON.parse(readFileSync(`${root}/fixture-manifest.json`,"utf8"));
 if(!fixture.synthetic||fixture.environment!=="local"||!/^[-a-f0-9]{36}$/.test(fixture.run))throw new Error("Exact synthetic email manifest required");
 const callbacks=new Map(fixture.tenants.flatMap(tenant=>tenant.users.map(user=>[user.email,"http://localhost:3107/levytate/auth/callback"])));
 for(const key of["primary","secondary"])callbacks.set(`release.${fixture.run}.provider.${key}@example.test`,"http://localhost:3107/levytate/provider/auth/callback");
+if (process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true") {
+  callbacks.set(`release.${fixture.run}.platform@example.test`,"http://localhost:3107/levytate/auth/callback");
+}
 const lifecyclePath=`${root}/lifecycle-fixture-manifest.json`;
 if(existsSync(lifecyclePath)){
   if((statSync(lifecyclePath).mode&0o077)!==0)throw new Error("Restricted lifecycle manifest required");

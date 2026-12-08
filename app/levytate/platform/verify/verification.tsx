@@ -1,0 +1,40 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import Image from "next/image";
+import { ShieldCheck } from "lucide-react";
+
+export function PlatformVerification() {
+  const [factor,setFactor] = useState<{factorId:string;secret:string|null;qr:string|null}|null>(null);
+  const [code,setCode] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function submit(event:FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/levytate-auth/platform-verification",{
+        method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+        body:JSON.stringify(factor ? {action:"verify",factorId:factor.factorId,code} : {action:"begin"}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Verification failed.");
+      if (factor) window.location.replace("/app?module=Home");
+      else setFactor(result);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Try again."); }
+    finally { setBusy(false); }
+  }
+  return <main className="grid min-h-screen place-items-center bg-[#f4f8f7] px-5 py-12 text-[#102c3d]">
+    <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-3xl border border-[#102c3d]/10 bg-white p-8 shadow-lg">
+      <ShieldCheck className="text-[#087c73]" aria-hidden="true" size={30} />
+      <h1 className="text-2xl font-semibold tracking-tight">Verify administrator access</h1>
+      {factor?.secret ? <div className="space-y-3"><p>Add LevyTate to your authenticator using the setup key or QR code.</p>
+        {factor.qr && <Image unoptimized alt="Scan to add LevyTate to your authenticator" width={160} height={160} src={factor.qr} />}
+        <code className="block select-all break-all rounded-xl bg-[#f4f8f7] p-3">{factor.secret}</code></div> : !factor && <p>Use your authenticator to open client administration.</p>}
+      {factor && <label className="block font-medium">Six-digit code<input className="mt-2 block w-full rounded-xl border p-3 tracking-widest" value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,"").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>}
+      {error && <p role="alert" className="text-sm text-[#a0394a]">{error}</p>}
+      <button disabled={busy} className="min-h-11 w-full rounded-full bg-[#102c3d] px-5 font-semibold text-white disabled:opacity-60">{busy?"Verifying…":factor?"Verify and open administration":"Continue with authenticator"}</button>
+      <a className="block text-center text-sm text-[#087c73]" href="/login">Return to sign-in</a>
+    </form>
+  </main>;
+}

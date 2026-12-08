@@ -1,3 +1,4 @@
+import { platformMfaRequired, platformSessionIsActive, platformSessionFromVerifiedToken, requestDesignatedAdminEmail } from "@/lib/server/levytate-platform-auth";
 import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { randomUUID } from "node:crypto";
 import { createLevyTateBetaSession, normaliseBetaEmail, type LevyTateBetaAccessLevel, type LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
@@ -39,7 +40,8 @@ export async function requestEmployerSignIn(emailInput: string, redirectTo: stri
   const email = normaliseBetaEmail(emailInput);
   const membership = await findMembershipByEmail(email);
   await audit(membership, email, "auth.sign_in_requested", "requested");
-  if (!membership || !invitationAllowsActivation(membership) || !(await validateIdentityMembership(membership)) || !(await checkProspectSessionAccess(email))) return;
+  const platform = platformMfaRequired() && membership?.role === "Platform Admin";
+  if (!membership || (!platform && !invitationAllowsActivation(membership)) || !(await validateIdentityMembership(membership)) || !(await checkProspectSessionAccess(email))) return;
   if (await shouldSuppressAuthenticationEmail(email)) {
     await audit(membership, email, "auth.email_delivery_suppressed", "safe_suppression_active");
     return;
@@ -51,7 +53,9 @@ export async function requestEmployerSignIn(emailInput: string, redirectTo: stri
     console.error("LevyTate authentication delivery evidence unavailable", { outcome: "request_not_recorded" });
   }
   try {
-    const response = await authFetch(`otp?redirect_to=${encodeURIComponent(redirectTo)}`, { method: "POST", body: JSON.stringify({ email, create_user: false, gotrue_meta_security: { captcha_token: undefined } }) });
+    const response = platform && membership.auth_binding_status !== "bound"
+      ? await requestDesignatedAdminEmail(email, redirectTo, authFetch)
+      : await authFetch(`otp?redirect_to=${encodeURIComponent(redirectTo)}`, { method: "POST", body: JSON.stringify({ email, create_user: false, gotrue_meta_security: { captcha_token: undefined } }) });
     if (requestReference) {
       try { await recordAuthenticationEmailAccepted(email, requestReference, response.ok); }
       catch { console.error("LevyTate authentication delivery evidence unavailable", { outcome: "acceptance_not_recorded" }); }
@@ -131,10 +135,18 @@ async function bindVerifiedIdentity(auth: AuthSessionResponse, refreshingSession
   if (refreshingSession && (refreshingSession.authSubject !== auth.user.id || refreshingSession.email !== email || membership.auth_subject !== auth.user.id || membership.auth_binding_status !== "bound" || (membership.auth_bound_at && Date.parse(membership.auth_bound_at) > refreshingSession.issuedAt))) {
     throw new LevyTateAuthError("unauthorised", "Your session has ended. Sign in again to continue.", 401);
   }
-  if (!invitationAllowsActivation(membership)) throw new LevyTateAuthError("unauthorised", "This invitation is not active. Ask your Apprenticeship Lead to send a new invitation.");
+  const platform = platformMfaRequired() && membership.role === "Platform Admin";
+  if (!platform && !invitationAllowsActivation(membership)) throw new LevyTateAuthError("unauthorised", "This invitation is not active. Ask your Apprenticeship Lead to send a new invitation.");
   const identity = await validateIdentityMembership(membership);
   if (!identity) throw new LevyTateAuthError("unauthorised", "This email is not currently authorised for LevyTate.");
   if (membership.auth_subject && membership.auth_subject !== auth.user.id) throw new LevyTateAuthError("conflict", "This email is not currently authorised for LevyTate.");
+  if (platform) {
+    if (refreshingSession) {
+      if (!refreshingSession.platformAal2) throw new LevyTateAuthError("unauthorised", "Authenticator verification required.");
+      return { ...auth, ...await platformSessionFromVerifiedToken(auth.access_token, auth.user.id), platformVerificationRequired: false };
+    }
+    return { ...auth, sessionToken: "", membership, platformVerificationRequired: true };
+  }
   const subjectOwners = await supabaseSelect<MembershipRow>(config(), "levytate_users", new URLSearchParams({ select: "id", auth_subject: `eq.${auth.user.id}`, limit: "2" }));
   if (subjectOwners.length > 1 || subjectOwners.some((owner) => owner.id !== membership.id)) throw new LevyTateAuthError("conflict", "This email is not currently authorised for LevyTate.");
   const now = new Date().toISOString();
@@ -163,7 +175,7 @@ async function bindVerifiedIdentity(auth: AuthSessionResponse, refreshingSession
     // link and then report a false invalid-link outcome to an authenticated user.
     console.error("LevyTate authentication audit unavailable", { outcome: "identity_bound_audit_unavailable" });
   }
-  return { ...auth, sessionToken, membership };
+  return { ...auth, sessionToken, membership, platformVerificationRequired: false };
 }
 
 export async function revalidateEmployerSession(session: LevyTateBetaSession): Promise<LevyTateBetaSession | null> {
@@ -171,6 +183,9 @@ export async function revalidateEmployerSession(session: LevyTateBetaSession): P
   const membership = await findMembershipBySubject(session.authSubject ?? "");
   if (!membership || !membership.active || membership.auth_binding_status !== "bound" || normaliseBetaEmail(membership.email) !== session.email) return null;
   if (membership.auth_bound_at && Date.parse(membership.auth_bound_at) > session.issuedAt) return null;
+  if (platformMfaRequired() && (membership.role === "Platform Admin" || session.accessLevel === "beta_admin")
+    && (membership.role !== "Platform Admin" || session.accessLevel !== "beta_admin" || !session.platformAal2
+      || !await platformSessionIsActive(session.authSubject ?? "", session.platformSessionId ?? ""))) return null;
   if (!(await validateIdentityMembership(membership))) return null;
   const accessLevel: LevyTateBetaAccessLevel = parseMvpUserRole(membership.role) === "Platform Admin" ? "beta_admin" : "beta_user";
   return { ...session, accessLevel };

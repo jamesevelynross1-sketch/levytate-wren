@@ -71,6 +71,14 @@ export async function recordInvalidCallback(request: Request) {
   ]);
 }
 
+export async function checkPlatformVerificationLimit(request: Request, challenge: string) {
+  const route = "/api/levytate-auth/platform-verification";
+  return consumeChecks([
+    check("platform_mfa.session", rateLimitKey("session", challenge), route, "platform_verification_limited", { limit: 10, windowSeconds: 600 }),
+    check("platform_mfa.network", networkRateLimitKey(request), route, "platform_verification_limited", { limit: 60, windowSeconds: 600 }),
+  ]);
+}
+
 export async function checkBetaLoginLimits(request: Request, email: string) {
   return consumeChecks([
     check("beta_login.identity", rateLimitKey("email", email.trim().toLowerCase() || "missing"), "/api/levytate-beta-login", "beta_login_rate_limited", levyTateAuthRateLimits.betaLoginIdentity),

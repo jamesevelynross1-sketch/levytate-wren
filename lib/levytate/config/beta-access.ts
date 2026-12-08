@@ -12,6 +12,8 @@ export type LevyTateBetaSession = {
   accessLevel: LevyTateBetaAccessLevel;
   authMode?: "internal_beta" | "supabase_email";
   authSubject?: string;
+  platformAal2?: boolean;
+  platformSessionId?: string;
   issuedAt: number;
   expiresAt: number;
 };
@@ -31,6 +33,7 @@ export function getLevyTateBetaAccessCode() {
 }
 
 export function isInternalBetaLoginEnabled() {
+  if (process.env.VERCEL_ENV === "production") return false;
   const configured = process.env.LEVYTATE_BETA_LOGIN_ENABLED?.trim().toLowerCase();
   if (configured === "true") return true;
   if (configured === "false") return false;
@@ -119,11 +122,16 @@ async function readSignedPayload(token: string | undefined | null) {
   return JSON.parse(decoder.decode(base64UrlToBytes(payload))) as Record<string, unknown>;
 }
 
-export async function createLevyTateBetaSession(email: string, accessLevel: LevyTateBetaAccessLevel, identity?: { authMode: "internal_beta" | "supabase_email"; authSubject?: string }) {
+export async function createLevyTateBetaSession(email: string, accessLevel: LevyTateBetaAccessLevel, identity?: { authMode: "internal_beta" | "supabase_email"; authSubject?: string; platformAal2?: boolean; platformSessionId?: string }) {
   const normalisedEmail = normaliseBetaEmail(email);
   const authMode = identity?.authMode ?? "internal_beta";
   if (authMode !== "internal_beta" && authMode !== "supabase_email") throw new Error("Unsupported authentication mode.");
   if (authMode === "supabase_email" && (typeof identity?.authSubject !== "string" || !identity.authSubject.trim())) throw new Error("Verified authentication subject is required.");
+
+  if ((process.env.VERCEL_ENV === "production" || process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true")
+    && (authMode !== "supabase_email" || (accessLevel === "beta_admin" && (!identity?.platformAal2 || !identity.platformSessionId)))) {
+    throw new Error("A verified provider session is required.");
+  }
 
   // The internal beta gate has a fixed email list. Genuine Auth sessions are
   // issued only after canonical membership validation, and each protected
@@ -138,6 +146,7 @@ export async function createLevyTateBetaSession(email: string, accessLevel: Levy
     accessLevel,
     authMode,
     authSubject: identity?.authSubject,
+    ...(identity?.platformAal2 === true && authMode === "supabase_email" && accessLevel === "beta_admin" ? {platformAal2: true, platformSessionId: identity.platformSessionId} : {}),
     issuedAt,
     expiresAt: issuedAt + levytateBetaSessionMaxAge * 1000,
   };
@@ -172,6 +181,9 @@ export async function readLevyTateBetaSession(token: string | undefined | null) 
       return null;
     }
 
+    if (process.env.VERCEL_ENV === "production" || process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true") {
+      if (session.authMode !== "supabase_email" || (session.accessLevel === "beta_admin" && (session.platformAal2 !== true || !session.platformSessionId))) return null;
+    }
     if (session.authMode !== undefined && session.authMode !== "internal_beta" && session.authMode !== "supabase_email") return null;
     if (session.authMode === "supabase_email" && (typeof session.authSubject !== "string" || !session.authSubject.trim())) return null;
 

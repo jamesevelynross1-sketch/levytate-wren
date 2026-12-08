@@ -1,3 +1,4 @@
+import { platformChallengeCookie } from "@/lib/server/levytate-platform-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { applicationRequestOrigin } from "@/lib/server/levytate-request-origin";
@@ -8,7 +9,7 @@ import { expireLevyTateAuthCookies } from "@/lib/server/levytate-auth-cookies";
 import { levytateDemoControllerCookie } from "@/lib/server/levytate-demo-role-switcher";
 import { assertBrowserOrigin, ClientRequestError } from "@/lib/server/levytate-request-boundary";
 
-const authenticationCookies = [levytateBetaSessionCookie, levytateSupabaseAccessCookie, levytateSupabaseRefreshCookie, levytateDemoControllerCookie] as const;
+const authenticationCookies = [levytateBetaSessionCookie, levytateSupabaseAccessCookie, levytateSupabaseRefreshCookie, levytateDemoControllerCookie, platformChallengeCookie] as const;
 
 export async function POST(request: Request) {
   try { assertBrowserOrigin(request); }

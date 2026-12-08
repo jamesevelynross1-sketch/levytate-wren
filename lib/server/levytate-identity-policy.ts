@@ -1,3 +1,4 @@
+import { platformMfaRequired } from "@/lib/server/levytate-platform-auth";
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
 import { parseMvpUserRole, type MvpUserRole } from "@/lib/levytate/mvp/rbac";
 import { getLevyTateSupabaseConfig, supabaseSelect } from "@/lib/server/levytate-supabase";
@@ -35,8 +36,10 @@ export async function validateIdentityMembership(membership: IdentityMembership)
   const role = parseMvpUserRole(membership.role);
   const config = getLevyTateSupabaseConfig();
   if (!config || !role || !membership.active) return null;
+  const platform = platformMfaRequired() && role === "Platform Admin";
   const organisations = await supabaseSelect<{ id: string; status: string }>(config, "levytate_organisations", new URLSearchParams({
     select: "id,status", id: `eq.${membership.organisation_id}`, limit: "2",
+    ...(platform ? { slug: "eq.levytate-internal", workspace_template: "neq.levytate-client-v1" } : {}),
   }));
   if (organisations.length !== 1 || organisations[0].status !== "Active") return null;
   const people = role === "Employee" || role === "Line Manager"
