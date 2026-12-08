@@ -62,7 +62,7 @@ export function DashboardModule({ onNavigate, setup }: { onNavigate: (module: st
 
   const setupVisible = Boolean(setup && (!setup.complete || keepSetupOpen || reviewSetup));
   const checklist = setupVisible && setup
-    ? <EmployerSetupJourney progress={setup} prioritiesPanel={<EmployerPrioritiesSetup compact readOnly={!can("settings:write")} />} onNavigate={onNavigate} onFinish={() => { setKeepSetupOpen(false); setReviewSetup(false); }} />
+    ? <EmployerSetupJourney progress={setup} prioritiesPanel={<EmployerPrioritiesSetup compact readOnly={!can("employerProfile:write")} />} onNavigate={onNavigate} onFinish={() => { setKeepSetupOpen(false); setReviewSetup(false); }} />
     : setup?.complete
       ? <section className="lt-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4" data-testid="employer-setup-complete">
           <p className="flex items-center gap-2 text-sm font-semibold"><Check size={17} className="text-lt-accent" aria-hidden="true"/> Your essential setup is complete.</p>
@@ -81,14 +81,14 @@ export function DashboardModule({ onNavigate, setup }: { onNavigate: (module: st
   );
 
   if (!data.profile.priorities.length && !(setupVisible && isEmployerSetupRole(meta?.userRole))) {
-    if (!can("settings:write")) {
+    if (!can("employerProfile:write")) {
       return (
         <div className="grid gap-5">
           {checklist}
           {overview}
           <MvpPanel title="Workspace setup required" eyebrow="Protected workspace">
             <p className="text-sm leading-6 text-lt-muted">
-              Employer priorities have not been configured yet. A workspace admin needs to complete setup before role-specific operating signals appear.
+              Employer priorities have not been configured yet. An Apprenticeship Lead or Employer Admin needs to complete setup before role-specific operating signals appear.
             </p>
           </MvpPanel>
         </div>
@@ -351,7 +351,7 @@ function EmployerPrioritiesSetup({ compact = false, readOnly = false }: { compac
   if (readOnly) {
     return (
       <MvpPanel title="Business priorities" eyebrow="Recommendation context">
-        <p className="text-sm leading-6 text-lt-muted">No business priorities have been configured. A workspace administrator can add them.</p>
+        <p className="text-sm leading-6 text-lt-muted">No business priorities have been configured. An Apprenticeship Lead or Employer Admin can add them in the employer workspace.</p>
       </MvpPanel>
     );
   }
@@ -421,7 +421,7 @@ export function SettingsModule() {
   const [accessError, setAccessError] = useState("");
   const [microsoftCopilot, setMicrosoftCopilot] = useState<MicrosoftCopilotConnectionStatus | null>(null);
   const [microsoftCopilotError, setMicrosoftCopilotError] = useState("");
-  const canEdit = can("settings:write");
+  const canEdit = can("employerProfile:write");
 
   useEffect(() => {
     if (!dirty) { setDraft(data.profile); setDraftRevision(meta?.mutationRevisions?.[`levytate_organisations:${meta?.organisationId}`] ?? 0); }

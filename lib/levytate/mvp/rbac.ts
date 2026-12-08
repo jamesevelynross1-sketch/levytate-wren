@@ -10,6 +10,7 @@ export type MvpPermission =
   | "workspace:migrate"
   | "settings:read"
   | "settings:write"
+  | "employerProfile:write"
   | "applicationWorkflows:manage"
   | "employees:read"
   | "employees:write"
@@ -97,6 +98,7 @@ const allPermissions = [
   "workspace:migrate",
   "settings:read",
   "settings:write",
+  "employerProfile:write",
   "applicationWorkflows:manage",
   "employees:read",
   "employees:write",
@@ -151,6 +153,7 @@ export const mvpRolePermissions = {
     "workspace:migrate",
     "settings:read",
     "settings:write",
+    "employerProfile:write",
     "providers:read",
     "providers:write",
     "providers:archive",
@@ -163,6 +166,7 @@ export const mvpRolePermissions = {
   "Apprenticeship Lead": [
     "workspace:read",
     "settings:read",
+    "employerProfile:write",
     "applicationWorkflows:manage",
     "employees:read",
     "employees:write",
@@ -235,7 +239,7 @@ export const mvpRolePermissions = {
 } as const satisfies Record<MvpUserRole, readonly MvpPermission[]>;
 
 export const mvpMutationPermission = {
-  saveProfile: "settings:write",
+  saveProfile: "employerProfile:write",
   saveEmployee: "employees:write",
   importEmployees: "employees:write",
   archiveEmployee: "employees:archive",
@@ -290,9 +294,14 @@ export function normaliseMvpUserRole(role: string | null | undefined): MvpUserRo
   return parsed;
 }
 
-export function permissionsForMvpRole(role: MvpUserRole | string | null | undefined): MvpPermission[] {
+export function permissionsForMvpRole(role: MvpUserRole | string | null | undefined, workspaceTemplate?: string | null): MvpPermission[] {
   const parsed = parseMvpUserRole(role);
-  return parsed ? [...mvpRolePermissions[parsed]] : [];
+  if (!parsed) return [];
+  const permissions: MvpPermission[] = [...mvpRolePermissions[parsed]];
+  if (parsed === "Apprenticeship Lead" && (workspaceTemplate === "levytate-prospect-sandbox" || workspaceTemplate === "levytate-platform")) {
+    return permissions.filter((permission) => permission !== "employerProfile:write");
+  }
+  return permissions;
 }
 
 export function hasMvpPermission(
@@ -306,6 +315,6 @@ export function hasMvpPermission(
   return permissions.includes(permission);
 }
 
-export function canRunMvpMutation(role: MvpUserRole | string | null | undefined, mutationType: MvpWorkspaceMutationType) {
-  return hasMvpPermission(role, mvpMutationPermission[mutationType]);
+export function canRunMvpMutation(role: MvpUserRole | string | null | undefined, mutationType: MvpWorkspaceMutationType, workspaceTemplate?: string | null) {
+  return permissionsForMvpRole(role, workspaceTemplate).includes(mvpMutationPermission[mutationType]);
 }

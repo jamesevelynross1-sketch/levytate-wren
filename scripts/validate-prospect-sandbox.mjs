@@ -45,7 +45,7 @@ try {
   check("workspace resolves canonical Apprenticeship Lead", workspace.status === 200 && workspace.body?.workspace?.meta?.userRole === "Apprenticeship Lead", workspace.body?.workspace?.meta);
   check("workspace is organisation scoped", workspace.body?.workspace?.meta?.organisationName === input.organisationName && !/Ground Control|Portakabin|Wren|Innocent|RBAC/i.test(JSON.stringify(workspace.body)), workspace.body?.workspace?.meta);
   const permissions = workspace.body?.workspace?.meta?.permissions ?? [];
-  check("settings remain read-only", permissions.includes("settings:read") && !permissions.includes("settings:write") && !permissions.includes("workspace:migrate") && !permissions.includes("earlyAccess:manage"), permissions);
+  check("settings remain read-only", permissions.includes("settings:read") && !permissions.includes("employerProfile:write") && !permissions.includes("settings:write") && !permissions.includes("workspace:migrate") && !permissions.includes("earlyAccess:manage"), permissions);
   const settingsWrite = await api("/api/levytate-workspace", { method: "POST", cookie: session.cookie, body: { type: "saveProfile", profile: workspace.body?.workspace?.data?.profile } });
   check("settings mutation is denied server-side", settingsWrite.status === 403 && !hasRawError(settingsWrite.body), { status: settingsWrite.status });
   const platformSources = await api("/api/levytate-guidance-sources", { cookie: session.cookie });

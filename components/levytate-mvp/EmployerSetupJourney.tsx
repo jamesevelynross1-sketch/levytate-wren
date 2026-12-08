@@ -143,7 +143,7 @@ function OrganisationSetupForm() {
   const [notice, setNotice] = useState("");
   const revision = meta?.mutationRevisions?.["levytate_organisations:" + meta?.organisationId] ?? 0;
   const [savedRevision, setSavedRevision] = useState(revision);
-  const canEdit = can("settings:write");
+  const canEdit = can("employerProfile:write");
 
   useEffect(() => {
     if (dirty) return;
@@ -181,8 +181,8 @@ function OrganisationSetupForm() {
   }
 
   if (!canEdit) return <div className="grid gap-3 rounded-lg border border-lt-border bg-lt-soft p-5">
-    <p className="text-base font-semibold">Organisation details are administrator-controlled</p>
-    <p className="text-sm leading-6 text-lt-secondary">Your Apprenticeship Lead can set up employees, providers and programmes, but the organisation profile and business priorities must be saved by an Employer Admin. No permissions have been changed.</p>
+    <p className="text-base font-semibold">Organisation details are read-only</p>
+    <p className="text-sm leading-6 text-lt-secondary">This account can view the organisation details for this workspace.</p>
     <p className="text-sm text-lt-muted">Current employer: {data.profile.employerName || "Not configured"}</p>
   </div>;
 

@@ -256,7 +256,7 @@ export async function verifyPremiumVisual({app,manifest,contexts,check}){
     const page=await open(lead,"Home","Home");
     const wizard=page.getByTestId("blank-employer-home");
     await wizard.waitFor({timeout:12000});
-    const steps=["organisation","managers","employees","providers","programmes"];
+    const steps=["organisation","priorities","managers","employees","providers","programmes"];
     for(const key of steps){
       await page.getByTestId("setup-step-"+key).click();
       const selected=page.locator('section[aria-labelledby="selected-setup-heading"]');

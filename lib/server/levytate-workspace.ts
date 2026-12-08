@@ -406,7 +406,7 @@ export async function getWorkspaceBootstrapForSession(session: LevyTateBetaSessi
         organisationName: context.organisation.name,
         userEmail: session.email,
         userRole,
-        permissions: permissionsForMvpRole(context.user.role),
+        permissions: permissionsForMvpRole(context.user.role, context.organisation.workspace_template),
         coreEarlyAccess: getCoreEarlyAccessPolicy(userRole, { requestsEnabled, offTheJobAssistantEnabled, pastoralSupportEnabled: pastoralAccess.employeeAccess, pastoralInboxEnabled: pastoralAccess.supportInboxAccess }),
         requestsEnabled,
         applicationWorkflowsEnabled,
@@ -497,7 +497,7 @@ export async function getWorkspaceBootstrapForMicrosoftCopilotActor(
       organisationName: organisation.name,
       userEmail: actor.email,
       userRole: actor.role,
-      permissions: permissionsForMvpRole(actor.role),
+      permissions: permissionsForMvpRole(actor.role, organisation.workspace_template),
       coreEarlyAccess: getCoreEarlyAccessPolicy(actor.role, { requestsEnabled, offTheJobAssistantEnabled }),
       requestsEnabled,
       applicationWorkflowsEnabled,
@@ -603,7 +603,7 @@ async function assertMutationAllowed(context: WorkspaceContext, mutation: LevyTa
       throw new LevyTateWorkspacePermissionError("Platform Admin cannot perform employer operational mutations.");
     }
   }
-  if (!canRunMvpMutation(context.user.role, mutation.type)) throw new LevyTateWorkspacePermissionError(`${role} cannot perform ${mutation.type}.`);
+  if (!canRunMvpMutation(context.user.role, mutation.type, context.organisation.workspace_template)) throw new LevyTateWorkspacePermissionError(`${role} cannot perform ${mutation.type}.`);
   if (role === "Platform Admin") return;
   // The command transaction rechecks active membership, tenant, current People
   // hierarchy and workflow state together. Pre-read authorization would race it.

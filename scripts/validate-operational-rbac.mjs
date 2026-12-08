@@ -75,16 +75,18 @@ async function main() {
   assert("lead role scoped", leadWorkspace.workspace.meta.userRole === "Apprenticeship Lead");
   assert("lead sees organisation employees", leadWorkspace.workspace.data.employees.some((item) => item.id === "gc-rbac-employee-nadia"));
   assert("lead sees organisation applications", leadWorkspace.workspace.data.applications.some((item) => item.id === "gc-rbac-app-nadia"));
-  assert("lead has read-only workspace settings access", leadWorkspace.workspace.meta.permissions.includes("settings:read"));
+  assert("lead can read workspace settings", leadWorkspace.workspace.meta.permissions.includes("settings:read"));
   assert("lead has no workspace settings write access", !leadWorkspace.workspace.meta.permissions.includes("settings:write"));
   assert("lead has no platform migration access", !leadWorkspace.workspace.meta.permissions.includes("workspace:migrate"));
   assert("lead has no archive administration access", ["employees:archive", "roles:archive", "providers:archive"].every((permission) => !leadWorkspace.workspace.meta.permissions.includes(permission)));
   assert("lead has no knowledge-source administration access", !leadWorkspace.workspace.meta.permissions.includes("knowledge:manage"));
   assert("lead cannot manage early access", !leadWorkspace.workspace.meta.permissions.includes("earlyAccess:manage"));
-  await expectStatus("lead workspace settings write denied", () => postWorkspace(sessions.lead.cookie, {
-    type: "saveProfile",
-    profile: leadWorkspace.workspace.data.profile,
-  }), 403);
+  assert("lead can update their employer profile", leadWorkspace.workspace.meta.permissions.includes("employerProfile:write"));
+  for (const actor of ["employee", "manager"]) {
+    await expectStatus(actor + " employer profile update denied", () => postWorkspace(sessions[actor].cookie, {
+      type: "saveProfile", profile: leadWorkspace.workspace.data.profile, expectedRevision: 0,
+    }), 403);
+  }
 
   const isolationWorkspace = await getWorkspaceJson(sessions.isolation.cookie);
   assert("isolation user sees isolation organisation only", isolationWorkspace.workspace.meta.organisationName === "RBAC Isolation Employer");

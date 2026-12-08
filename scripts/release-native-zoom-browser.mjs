@@ -17,7 +17,7 @@ export async function verifyNativeApplicationZoom({ app, lead, check, root, appC
     await page.getByRole("button", { name: "Open account menu", exact: true }).waitFor();
     const data=body.workspace.data,permissions=body.workspace.meta.permissions;
     report("Home state is based on actual employer priorities and permission",Array.isArray(data?.profile?.priorities)&&Array.isArray(permissions));
-    const configured=data.profile.priorities.length>0,canConfigure=permissions.includes("settings:write");
+    const configured=data.profile.priorities.length>0,canConfigure=permissions.includes("employerProfile:write");
     const heading=configured?"What needs attention?":canConfigure?"What are you hoping to achieve?":"Workspace setup required";
     evidence.homeState=configured?"configured-attention-dashboard":canConfigure?"priorities-setup":"priorities-awaiting-authorised-admin";
     await page.getByRole("heading", { name: heading, exact: true }).waitFor();

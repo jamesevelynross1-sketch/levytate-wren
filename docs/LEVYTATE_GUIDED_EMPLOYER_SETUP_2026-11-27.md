@@ -5,7 +5,7 @@ The previous five-item checklist could not be completed without optional DAS and
 
 ## Delivered
 - One embedded six-step, responsive setup hub: organisation, business priorities, line managers, employees assigned to a manager, chosen providers, published provider-backed programmes.
-- Organisation profile persists through the existing revision-guarded saveProfile server command. Apprenticeship Leads remain read-only where settings:write is not granted; Employer Admin retains ownership.
+- Organisation profile persists through the existing revision-guarded saveProfile server command. Employer Admins and Apprenticeship Leads can save the organisation profile and business priorities for their own employer. Prospect sandbox profiles remain read-only for Leads.
 - Existing EmployeesModule embedded for line managers and employees, with correct default role for a new manager. Adding one employee no longer navigates away; additional employees and the existing importer remain available.
 - Existing provider catalogue directory embedded for provider/programme selections, preserving verification details, catalogue restrictions and atomic server mutations.
 - Optional imported learners and DAS finance data do not block completion. Finance evidence remains server-read and can be retried.

@@ -6,6 +6,8 @@ import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import { waitForCapturedLink } from "./release-captured-auth-link.mjs";
 
+import { completeEmployerSetup } from "./release-employer-setup-browser.mjs";
+
 const root = process.env.RELEASE_LOCAL_RUNTIME;
 if (!/^\/tmp\/levytate-release-runtime\.[a-zA-Z0-9]+$/.test(root ?? "") || process.env.VERCEL_ENV) throw Error("Disposable local runtime required");
 const state = JSON.parse(readFileSync(root + "/private-stack-state.json","utf8"));
@@ -25,6 +27,7 @@ function sql(input) {
 sql(readFileSync("supabase/pilot-migrations/20261208140000_platform_administrator_identity.sql","utf8"));
 sql(readFileSync("supabase/pilot-migrations/20261208141000_platform_session_liveness.sql","utf8"));
 sql(readFileSync("supabase/pilot-migrations/20261208143000_email_callback_receipts.sql","utf8"));
+sql(readFileSync("supabase/pilot-migrations/20261208183500_employer_lead_setup_profile.sql","utf8"));
 sql("notify pgrst, 'reload schema'");
 sql(`insert into public.levytate_organisations(name,slug,workspace_template) values('Synthetic platform','levytate-internal','levytate-platform') on conflict(slug) do nothing;
 insert into public.levytate_users(organisation_id,email,display_name,role,access_level,active,auth_binding_status)
@@ -159,6 +162,10 @@ try {
     check(true,"customer invitation establishes the invited employer session at its terms gate");
     check((await customer.request.get(app+"/api/levytate-platform/workspaces")).status() !== 200,"client has no platform directory access");
     check(sql(`select count(*) from public.levytate_users where id='${clientLead.id}' and role='Apprenticeship Lead' and auth_binding_status='bound' and invitation_status='consumed'`)==="1","invitation consumed for the exact customer membership");
+    phase="all six employer setup steps as the invited Lead";
+    await completeEmployerSetup(clientPage,app,clientLead.email);
+    check(true,"Lead completes all six employer setup steps and the dashboard survives reload");
+    check((await customer.request.get(app+"/api/levytate-platform/workspaces")).status() !== 200,"completed setup preserves employer-only scope");
   } finally { await customer.close(); }
   const refresh=await post("/api/levytate-auth/session",{});
   check(refresh.ok(),"refreshed session retains verified administrator scope");
