@@ -17,7 +17,15 @@ const sql=readFileSync(resolve("supabase/candidates/provider-delivery-v1.sql"),"
 const assertions=readFileSync(resolve("scripts/test-provider-delivery-candidate.sql"),"utf8");
 const progress = readFileSync(resolve("supabase/candidates/provider-delivery-progress-v2.sql"),"utf8");
 const progressAssertions = readFileSync(resolve("scripts/test-provider-delivery-progress.sql"),"utf8");
-const input=`begin;\n${sql}\n${assertions}\n${progress}\n${progressAssertions}\nrollback;\n`;
+const pilotFiles = [
+  "supabase/pilot-migrations/20261208130633_pilot_pin_workflow_function_search_paths.sql",
+  "supabase/candidates/application-provider-backed-programmes.sql",
+  "supabase/candidates/provider-collaboration-demo-v1-20261130.sql",
+  "supabase/candidates/pilot-provider-collaboration-boundary.sql",
+  "scripts/test-pilot-provider-collaboration.sql",
+];
+const input = ["begin;", sql, assertions, progress, progressAssertions,
+  ...pilotFiles.map(path => readFileSync(resolve(path), "utf8")), "rollback;"].join("\n");
 const env={...process.env,PGHOST:db.hostname,PGPORT:db.port,PGUSER:db.username,
   PGPASSWORD:db.password,PGDATABASE:db.pathname.slice(1)};
 const result=spawnSync(process.env.RELEASE_PSQL??"/usr/bin/psql",["-XAtq","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"],{

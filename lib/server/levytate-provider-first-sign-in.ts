@@ -1,4 +1,5 @@
 import "server-only";
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { getLevyTateSupabaseConfig } from "@/lib/server/levytate-supabase";
 
 type AdminUser = { id: string; email?: string };
@@ -24,8 +25,7 @@ export async function ensurePendingProviderAuthIdentity(email: string): Promise<
       return await fetch(`${config.url}/auth/v1/${path}`, {
         ...init,
         headers: {
-          apikey: config.serviceRoleKey,
-          Authorization: `Bearer ${config.serviceRoleKey}`,
+          ...serviceKeyHeaders(config.serviceRoleKey),
           "Content-Type": "application/json",
           ...(init.headers ?? {}),
         },

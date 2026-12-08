@@ -85,6 +85,16 @@ export function parseConfiguredOrigin(value: string | undefined) {
   }
 }
 
+// Only the pinned production candidate can use its own protected deployment URL
+// for host-only cookies and email callbacks before the live domain is assigned.
+function pilotAcceptanceHost(): string | null {
+  const sha = process.env.LEVYTATE_PILOT_ACCEPTANCE_SHA;
+  if (process.env.VERCEL_ENV !== "production" || !sha || !/^[a-f0-9]{40}$/.test(sha)
+      || sha !== process.env.VERCEL_GIT_COMMIT_SHA) return null;
+  const host = process.env.VERCEL_URL?.toLowerCase();
+  return host && /^[a-z0-9-]+\.vercel\.app$/.test(host) ? host : null;
+}
+
 export function getLevyTatePlatformHost() {
   return new URL(parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL) ?? DEFAULT_PLATFORM_ORIGIN).hostname;
 }
@@ -94,6 +104,8 @@ export function getLevyTateWebsiteOrigin() {
 }
 
 export function getLevyTatePlatformOrigin(requestOrigin?: string) {
+  const acceptanceHost = pilotAcceptanceHost();
+  if (acceptanceHost && requestOrigin === `https://${acceptanceHost}`) return requestOrigin;
   const configured = parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL);
   if (configured) return configured;
 
@@ -134,7 +146,7 @@ export function getLevyTateLinkOrigin() {
 
 export function isLevyTatePlatformHost(host: string) {
   const hostname = requestHostname(host);
-  if (hostname === getLevyTatePlatformHost()) return true;
+  if (hostname === getLevyTatePlatformHost() || hostname === pilotAcceptanceHost()) return true;
 
   // The isolated staging branch has a stable preview alias and an immutable
   // deployment hostname. Both must serve the same app routes, not the MPR

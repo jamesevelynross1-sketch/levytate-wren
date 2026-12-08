@@ -36,7 +36,7 @@ describe("credential-free environment manifest", () => {
   it("accepts a names-only production inventory containing every required name", () => {
     const namesFile = writeInventory({
       environment: "production",
-      names: ["LEVYTATE_BETA_SESSION_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+      names: ["LEVYTATE_BETA_SESSION_SECRET", "LEVYTATE_SUPABASE_SECRET_KEY", "LEVYTATE_SUPABASE_URL"],
     });
 
     const result = run("--environment", "production", "--names-file", namesFile);
@@ -61,7 +61,7 @@ describe("credential-free environment manifest", () => {
     const sentinel = "do-not-print-this-secret-value";
     const namesFile = writeInventory({
       environment: "production",
-      names: ["LEVYTATE_BETA_SESSION_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+      names: ["LEVYTATE_BETA_SESSION_SECRET", "LEVYTATE_SUPABASE_SECRET_KEY", "LEVYTATE_SUPABASE_URL"],
       values: { LEVYTATE_BETA_SESSION_SECRET: sentinel },
     });
 

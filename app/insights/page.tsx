@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { BriefingSubscribeForm } from "@/components/forms/BriefingSubscribeForm";
 import { FinalCta } from "@/components/sections/FinalCta";
@@ -28,6 +29,8 @@ function getPublishedTimestamp(publishedAt: string) {
 }
 
 export default async function InsightsPage() {
+  // News is refreshed at request time using the feeds' existing fetch cache.
+  await connection();
   const newsArticles = await getApprenticeshipNews(12);
   const sortedNewsArticles = [...newsArticles].sort(
     (a, b) => getPublishedTimestamp(b.publishedAt) - getPublishedTimestamp(a.publishedAt),

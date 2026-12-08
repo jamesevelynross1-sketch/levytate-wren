@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import type { LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
 import { normaliseMvpUserRole, parseMvpUserRole, type MvpUserRole } from "@/lib/levytate/mvp/rbac";
@@ -120,7 +121,7 @@ async function ensureAuthUser(email: string) {
 
 async function authRequest(path: string, init: RequestInit = {}) {
   const value = config();
-  return fetch(`${value.url}/auth/v1/${path}`, { ...init, headers: { apikey: value.serviceRoleKey, Authorization: `Bearer ${value.serviceRoleKey}`, "Content-Type": "application/json", ...(init.headers ?? {}) }, cache: "no-store" });
+  return fetch(`${value.url}/auth/v1/${path}`, { ...init, headers: { ...serviceKeyHeaders(value.serviceRoleKey), "Content-Type": "application/json", ...(init.headers ?? {}) }, cache: "no-store" });
 }
 
 async function toSummary(organisation: OrganisationRow, users: UserRow[]): Promise<ClientWorkspaceSummary> {

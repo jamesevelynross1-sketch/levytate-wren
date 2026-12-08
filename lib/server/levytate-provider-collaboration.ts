@@ -6,7 +6,7 @@ import {
   type ProviderHandoffItem, type ProviderShowcaseContent, type ProviderShowcaseEntry,
 } from "@/lib/levytate/provider-collaboration";
 import type { LevyTateProviderSession } from "@/lib/server/levytate-provider-auth";
-import { getProviderDeliveryWorkspace, getEmployerDeliveryWorkspace } from "@/lib/server/levytate-provider-delivery";
+import { activeProviderCatalogueOrganisationId, getProviderDeliveryWorkspace, getEmployerDeliveryWorkspace, isProviderDeliveryEnvironmentEnabled } from "@/lib/server/levytate-provider-delivery";
 import {
   getLevyTateSupabaseConfig, supabaseSelect, supabaseInsert, supabaseUpdate,
   readRuntimeEnv,
@@ -43,8 +43,9 @@ function config(){
  return value;
 }
 export function providerCollaborationEnabled(){
- return readRuntimeEnv("LEVYTATE_PROVIDER_COLLABORATION_ENABLED")==="true"
-   && process.env.VERCEL_ENV==="preview"
+ if (readRuntimeEnv("LEVYTATE_PROVIDER_COLLABORATION_ENABLED") !== "true") return false;
+ if (process.env.VERCEL_ENV === "production") return isProviderDeliveryEnvironmentEnabled();
+ return process.env.VERCEL_ENV==="preview"
    && readRuntimeEnv("VERCEL_GIT_COMMIT_REF")==="codex/levytate-free-staging-20261124";
 }
 function assertEnabled(){
@@ -65,6 +66,7 @@ async function assignedProviderWorkspace(session:LevyTateProviderSession){
 }
 export async function getProviderShowcaseWorkspace(session:LevyTateProviderSession){
  const delivery=await assignedProviderWorkspace(session);
+ const catalogueId = await activeProviderCatalogueOrganisationId();
  const [proposals,programmes]=await Promise.all([
   supabaseSelect<ShowcaseRow>(config(),showcaseTable,new URLSearchParams({
     select:"id,provider_id,provider_membership_id,linked_programme_id,content,status,revision,updated_at,submitted_at",
@@ -72,7 +74,7 @@ export async function getProviderShowcaseWorkspace(session:LevyTateProviderSessi
   })),
   supabaseSelect<ProgrammeRow>(config(),"levytate_provider_programmes",new URLSearchParams({
     select:"id,provider_id,programme_name,linked_standard_id,record_status",
-    provider_id:`eq.${session.providerId}`,record_status:"eq.Active",order:"programme_name.asc",limit:"100",
+    organisation_id:`eq.${catalogueId}`,provider_id:`eq.${session.providerId}`,record_status:"eq.Active",order:"programme_name.asc",limit:"100",
   })),
  ]);
  return {
@@ -99,9 +101,10 @@ export async function saveProviderShowcase(session:LevyTateProviderSession,raw:u
  if(standards.length!==1||standards[0].status!=="Approved for delivery"||!(standards[0].funding_band&&standards[0].funding_band>0))
   throw new ProviderCollaborationError("Choose a valid published standard with a funding band.",422);
  if(command.linkedProgrammeId){
+  const catalogueId = await activeProviderCatalogueOrganisationId();
   const own=await supabaseSelect<ProgrammeRow>(config(),"levytate_provider_programmes",new URLSearchParams({
     select:"id,provider_id,programme_name,linked_standard_id,record_status",
-    id:`eq.${command.linkedProgrammeId}`,provider_id:`eq.${session.providerId}`,record_status:"eq.Active",limit:"2",
+    organisation_id:`eq.${catalogueId}`,id:`eq.${command.linkedProgrammeId}`,provider_id:`eq.${session.providerId}`,record_status:"eq.Active",limit:"2",
   }));
   if(own.length!==1||own[0].linked_standard_id!==command.content.standardId)
    throw new ProviderCollaborationError("The linked programme does not belong to your provider or standard.",403);
@@ -221,7 +224,7 @@ export async function getEmployerProviderCollaboration(session:LevyTateBetaSessi
  assertEnabled();
  const delivery=await getEmployerDeliveryWorkspace(session);
  if(!delivery)throw new ProviderCollaborationError("Provider collaboration is not enabled for this employer.",404);
- const allowed=new Set(delivery.grants.map(item=>item.providerId));
+ const allowed=new Set(delivery.grants.filter(item=>item.enabled).map(item=>item.providerId));
  const showcase:ProviderShowcaseEntry[]=[];
  for(const providerId of [...allowed].slice(0,80)){
   const items=await supabaseSelect<ShowcaseRow>(config(),showcaseTable,new URLSearchParams({

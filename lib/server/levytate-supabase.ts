@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 type SupabaseServiceConfig = {
   url: string;
   serviceRoleKey: string;
@@ -10,16 +11,17 @@ export class LevyTateSupabaseError extends Error {
   }
 }
 
-export function getLevyTateSupabaseConfig(): SupabaseServiceConfig | null {
-  const url = normaliseSupabaseUrl(readRuntimeEnv("NEXT_PUBLIC_SUPABASE_URL"));
-  const serviceRoleKey = readRuntimeEnv("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!url || !serviceRoleKey) return null;
-
+export function levyTateDatabaseEnvironment(): SupabaseServiceConfig {
+  const production = process.env.VERCEL_ENV === "production";
   return {
-    url,
-    serviceRoleKey,
+    url: normaliseSupabaseUrl(readRuntimeEnv(production ? "LEVYTATE_SUPABASE_URL" : "NEXT_PUBLIC_SUPABASE_URL")),
+    serviceRoleKey: readRuntimeEnv(production ? "LEVYTATE_SUPABASE_SECRET_KEY" : "SUPABASE_SERVICE_ROLE_KEY"),
   };
+}
+
+export function getLevyTateSupabaseConfig(): SupabaseServiceConfig | null {
+  const config = levyTateDatabaseEnvironment();
+  return config.url && config.serviceRoleKey ? config : null;
 }
 
 export async function supabaseSelect<T>(
@@ -171,8 +173,7 @@ export async function supabaseFetchRaw(
   const response = await fetch(`${config.url}/rest/v1/${path}`, {
     ...init,
     headers: {
-      apikey: config.serviceRoleKey,
-      Authorization: `Bearer ${config.serviceRoleKey}`,
+      ...serviceKeyHeaders(config.serviceRoleKey),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },

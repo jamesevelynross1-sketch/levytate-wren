@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { randomUUID } from "node:crypto";
 import { createLevyTateBetaSession, normaliseBetaEmail, type LevyTateBetaAccessLevel, type LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
 import { parseMvpUserRole } from "@/lib/levytate/mvp/rbac";
@@ -31,7 +32,7 @@ function config() {
 
 async function authFetch(path: string, init: RequestInit = {}) {
   const value = config();
-  return authProviderRequest(`${value.url}/auth/v1/${path}`, { ...init, headers: { apikey: value.serviceRoleKey, Authorization: `Bearer ${value.serviceRoleKey}`, "Content-Type": "application/json", ...(init.headers ?? {}) }, cache: "no-store" });
+  return authProviderRequest(`${value.url}/auth/v1/${path}`, { ...init, headers: { ...serviceKeyHeaders(value.serviceRoleKey), "Content-Type": "application/json", ...(init.headers ?? {}) }, cache: "no-store" });
 }
 
 export async function requestEmployerSignIn(emailInput: string, redirectTo: string) {

@@ -1,11 +1,12 @@
 import "server-only";
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 
 import { isInternalBetaLoginEnabled } from "@/lib/levytate/config/beta-access";
 import { levyTateAiEnabled } from "@/lib/levytate/ai/openai";
 import { getCurrentEarlyAccessTermsDocument } from "@/lib/server/levytate-early-access-terms";
 import { decodeAuthRateLimitResult, isValidAuthResetInstant, rateLimitKey } from "@/lib/server/levytate-auth-rate-limit";
 import { getLevyTateRateLimitEnvironment } from "@/lib/server/levytate-auth-rate-limit-config";
-import { getLevyTateSupabaseConfig, readRuntimeEnv, supabaseFetchJson, supabaseFetchRaw, supabaseSelect } from "@/lib/server/levytate-supabase";
+import { getLevyTateSupabaseConfig, levyTateDatabaseEnvironment, readRuntimeEnv, supabaseFetchJson, supabaseFetchRaw, supabaseSelect } from "@/lib/server/levytate-supabase";
 import { createReadinessCache, evaluateReadinessChecks, ServiceHealthTimeoutError } from "@/lib/levytate/service-health-contract";
 import type { ServiceHealthState, ServiceReadiness } from "@/lib/levytate/service-health-contract";
 import type { LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
@@ -127,9 +128,10 @@ export async function getPlatformDiagnostics(options: { adapter?: HealthCheckAda
 }
 
 export function configurationSafety() {
+  const database = levyTateDatabaseEnvironment();
   return [
-    { label: "Supabase URL configured", configured: Boolean(readRuntimeEnv("NEXT_PUBLIC_SUPABASE_URL")) },
-    { label: "Service-role credential configured", configured: Boolean(readRuntimeEnv("SUPABASE_SERVICE_ROLE_KEY")) },
+    { label: "Supabase URL configured", configured: Boolean(database.url) },
+    { label: "Service-role credential configured", configured: Boolean(database.serviceRoleKey) },
     { label: "Authentication session secret configured", configured: Boolean(readRuntimeEnv("LEVYTATE_BETA_SESSION_SECRET")) },
     { label: "Rate-limit HMAC secret configured", configured: Boolean(readRuntimeEnv("LEVYTATE_AUTH_RATE_LIMIT_SECRET") || readRuntimeEnv("LEVYTATE_BETA_SESSION_SECRET")) },
     { label: "Delivery webhook secret configured", configured: Boolean(readRuntimeEnv("RESEND_WEBHOOK_SECRET")) },
@@ -200,7 +202,7 @@ export function createSupabaseHealthAdapter(): HealthCheckAdapter {
       }
       const query = new URLSearchParams({ select: input.column, limit: "1" });
       const response = await fetch(`${config.url}/rest/v1/${input.table}?${query}`, {
-        headers: { apikey: config.serviceRoleKey, Authorization: `Bearer ${config.serviceRoleKey}`, Accept: "application/json" },
+        headers: { ...serviceKeyHeaders(config.serviceRoleKey), Accept: "application/json" },
         cache: "no-store",
         signal: controller.signal,
       });

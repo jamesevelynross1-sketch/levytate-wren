@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { randomUUID } from "node:crypto";
 import type { LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
@@ -5,7 +6,7 @@ import { normaliseMvpUserRole } from "@/lib/levytate/mvp/rbac";
 import { providerMembershipRoles, type ProviderMembershipRole } from "@/lib/levytate/requests/domain";
 import { getLearnerLifecycleServerContext } from "@/lib/server/levytate-learner-lifecycle";
 import { isRequestsEnvironmentEnabled } from "@/lib/server/levytate-request-capability";
-import { isProviderDeliveryEnvironmentEnabled } from "@/lib/server/levytate-provider-delivery";
+import { isProviderDeliveryEnvironmentEnabled, providerHasDeliveryAccess } from "@/lib/server/levytate-provider-delivery";
 import { hasCurrentPlatformDiagnosticBinding } from "@/lib/server/levytate-service-health";
 import {
   getLevyTateSupabaseConfig,
@@ -131,6 +132,7 @@ export async function provisionProviderAccess(
   const { actor, canonicalOrganisation } = await requireProviderAccessAdmin(session);
   const providerId = requiredText(input.providerId, "Provider", 160);
   const provider = await requireActiveCanonicalProvider(canonicalOrganisation.id, providerId);
+  await requirePilotProviderGrant(providerId);
   const email = validEmail(input.email);
   const displayName = requiredText(input.displayName, "Display name", 160);
   const role = providerRole(input.role, "Provider User");
@@ -190,6 +192,7 @@ export async function updateProviderAccess(
   const operation = providerAccessOperation(input.operation);
   const current = await findMembershipById(membershipId);
   if (!current) throw new LevyTateProviderAccessAdminError("The provider membership was not found.", 404);
+  if (operation !== "revoke") await requirePilotProviderGrant(current.provider_id);
   const provider = await findCanonicalProvider(canonicalOrganisation.id, current.provider_id);
   if (operation !== "revoke" && provider?.status !== "Active") {
     throw new LevyTateProviderAccessAdminError("Only access for an active canonical provider can be updated or reactivated.", 409);
@@ -244,11 +247,17 @@ export async function updateProviderAccess(
   }
 }
 
+async function requirePilotProviderGrant(providerId: string) {
+  if (process.env.VERCEL_ENV === "production" && !(await providerHasDeliveryAccess(providerId))) {
+    throw new LevyTateProviderAccessAdminError("The pilot employer must grant this provider access first.", 403);
+  }
+}
+
 async function requireProviderAccessAdmin(session: LevyTateBetaSession) {
   if (
     (!isRequestsEnvironmentEnabled() && !isProviderDeliveryEnvironmentEnabled())
-    || process.env.VERCEL_ENV === "production"
-    || (process.env.VERCEL_ENV !== "preview" && process.env.NODE_ENV === "production")
+    || (process.env.VERCEL_ENV === "production" && !isProviderDeliveryEnvironmentEnabled())
+    || (!["preview", "production"].includes(process.env.VERCEL_ENV ?? "") && process.env.NODE_ENV === "production")
   ) {
     throw new LevyTateProviderAccessAdminError("Provider access administration is unavailable.", 404);
   }
@@ -425,8 +434,7 @@ async function providerAuthRequest(path: string, init: RequestInit = {}) {
   return fetch(`${value.url}/auth/v1/${path}`, {
     ...init,
     headers: {
-      apikey: value.serviceRoleKey,
-      Authorization: `Bearer ${value.serviceRoleKey}`,
+      ...serviceKeyHeaders(value.serviceRoleKey),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },

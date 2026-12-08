@@ -7,11 +7,10 @@ import { fileURLToPath } from "node:url";
 const manifestPath = fileURLToPath(new URL("../docs/LEVYTATE_ENVIRONMENT_MANIFEST.json", import.meta.url));
 const environmentNames = ["development", "preview", "production"];
 const launchEnvironments = ["preview", "production"];
-const launchCriticalNames = [
-  "LEVYTATE_BETA_SESSION_SECRET",
-  "NEXT_PUBLIC_SUPABASE_URL",
-  "SUPABASE_SERVICE_ROLE_KEY",
-];
+const launchCriticalNames = {
+  preview: ["LEVYTATE_BETA_SESSION_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+  production: ["LEVYTATE_BETA_SESSION_SECRET", "LEVYTATE_SUPABASE_SECRET_KEY", "LEVYTATE_SUPABASE_URL"],
+};
 const variableNamePattern = /^[A-Z][A-Z0-9_]*$/;
 
 function fail(message) {
@@ -60,7 +59,7 @@ function validateManifest() {
   }
 
   for (const environment of launchEnvironments) {
-    for (const name of launchCriticalNames) {
+    for (const name of launchCriticalNames[environment]) {
       if (!manifest.environments[environment].required.includes(name)) {
         fail(`${environment} environment is missing launch-critical name ${name}.`);
       }

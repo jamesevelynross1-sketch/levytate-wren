@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
 import { isStagingProviderFirstSignIn } from "@/lib/levytate/provider-sign-in-policy";
 import { providerMembershipRoles, type ProviderMembershipRole } from "@/lib/levytate/requests/domain";
@@ -69,8 +70,7 @@ async function providerAuthFetch(path: string, init: RequestInit = {}) {
   return authProviderRequest(`${value.url}/auth/v1/${path}`, {
     ...init,
     headers: {
-      apikey: value.serviceRoleKey,
-      Authorization: `Bearer ${value.serviceRoleKey}`,
+      ...serviceKeyHeaders(value.serviceRoleKey),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },

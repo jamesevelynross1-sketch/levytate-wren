@@ -40,12 +40,15 @@ export class LevyTateProviderDeliveryError extends Error {
   }
 }
 
-// Every operation requires the global preview/local kill-switch AND employer opt-in.
-// Deliberately disabled on Production; turning this on is a separate acceptance gate.
+function pilotOrganisationId() {
+  const id = readRuntimeEnv("LEVYTATE_PROVIDER_PILOT_ORGANISATION_ID").toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : null;
+}
+
 export function isProviderDeliveryEnvironmentEnabled() {
-  if (process.env.VERCEL_ENV === "production") return false;
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") return false;
-  return readRuntimeEnv("LEVYTATE_PROVIDER_DELIVERY_ENABLED").toLowerCase() === "true";
+  if (readRuntimeEnv("LEVYTATE_PROVIDER_DELIVERY_ENABLED").toLowerCase() !== "true") return false;
+  if (process.env.VERCEL_ENV === "production") return pilotOrganisationId() !== null;
+  return process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview";
 }
 function config() {
   const value = getLevyTateSupabaseConfig();
@@ -56,6 +59,7 @@ function assertEnabled() {
   if (!isProviderDeliveryEnvironmentEnabled()) throw new LevyTateProviderDeliveryError("Provider delivery is not enabled.", 404);
 }
 async function isOrganisationEnabled(organisationId: string) {
+  if (process.env.VERCEL_ENV === "production" && organisationId !== pilotOrganisationId()) return false;
   const rows = await supabaseSelect<CapabilityRow>(config(), "levytate_organisation_capabilities", new URLSearchParams({
     select: "organisation_id,provider_delivery_enabled",
     organisation_id: `eq.${organisationId}`, provider_delivery_enabled: "eq.true", limit: "1",
@@ -70,8 +74,11 @@ async function activeProviderSelection(organisationId: string, providerId: strin
   return rows.length === 1;
 }
 async function authorisedGrantRows(providerId: string) {
+  const pilot = process.env.VERCEL_ENV === "production" ? pilotOrganisationId() : null;
+  if (process.env.VERCEL_ENV === "production" && !pilot) return [];
   const grants = await supabaseSelectAll<GrantRow>(config(), "levytate_provider_delivery_grants", new URLSearchParams({
     select: "organisation_id,provider_id,enabled", provider_id: `eq.${providerId}`, enabled: "eq.true",
+    ...(pilot ? { organisation_id: `eq.${pilot}` } : {}),
   }), { maxRows: 500 });
   const accepted: GrantRow[] = [];
   for (const grant of grants) {
@@ -108,17 +115,22 @@ async function updatesForOrganisation(organisationId: string, providerId?: strin
   }), { maxRows: 2500 });
   return rows.map(toUpdateView);
 }
-async function canonicalCatalogue() {
+export async function activeProviderCatalogueOrganisationId() {
   const organisations = await supabaseSelect<{id:string}>(config(), "levytate_organisations", new URLSearchParams({
     select: "id", slug: "eq.levytate-internal", status: "eq.Active", limit: "1",
   }));
   if (!organisations[0]) throw new LevyTateProviderDeliveryError("Provider catalogue is unavailable.", 503);
+  return organisations[0].id;
+}
+
+async function canonicalCatalogue() {
+  const catalogueId = await activeProviderCatalogueOrganisationId();
   const [providers,programmes] = await Promise.all([
     supabaseSelectAll<CanonicalProviderRow>(config(),"levytate_providers",new URLSearchParams({
-      select:"provider_id,provider_name",organisation_id:`eq.${organisations[0].id}`,
+      select:"provider_id,provider_name",organisation_id:`eq.${catalogueId}`,
     }),{maxRows:5000}),
     supabaseSelectAll<CanonicalProgrammeRow>(config(),"levytate_provider_programmes",new URLSearchParams({
-      select:"id,programme_name",organisation_id:`eq.${organisations[0].id}`,
+      select:"id,programme_name",organisation_id:`eq.${catalogueId}`,
     }),{maxRows:10000}),
   ]);
   return {

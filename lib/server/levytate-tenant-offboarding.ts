@@ -1,3 +1,4 @@
+import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 import { createHash, createHmac, createPublicKey, hkdfSync } from "node:crypto";
 import { z } from "zod";
 import type { LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
@@ -99,7 +100,7 @@ function storageUrl(config: Config, bucket: string, path?: string) {
   if (!/^[a-z0-9_-]+$/.test(bucket) || path?.split("/").some((part) => !part || part === "." || part === "..") || path?.includes("\\")) throw new ClientRequestError("The approved Storage inventory is invalid.", 409);
   return `${config.url}/storage/v1/object/${path === undefined ? "" : "authenticated/"}${encodeURIComponent(bucket)}${path === undefined ? "" : `/${path.split("/").map(encodeURIComponent).join("/")}`}`;
 }
-function headers(config: Config) { return { apikey: config.serviceRoleKey, Authorization: `Bearer ${config.serviceRoleKey}` }; }
+function headers(config: Config) { return { ...serviceKeyHeaders(config.serviceRoleKey) }; }
 async function downloadObject(config: Config, item: { bucket: string; path: string; size: number; version: string }, allowMissing = false): Promise<Uint8Array | null> {
   if (!identifier.safeParse(item.version).success) throw new ClientRequestError("Storage requires an immutable object version. Disposal remains paused.", 409);
   if (!Number.isSafeInteger(item.size) || item.size < 0 || item.size > 16 * 1024 * 1024) throw new ClientRequestError("Object exceeds the bounded export. An approved offline export is required.", 413);
