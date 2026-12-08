@@ -1,3 +1,4 @@
+import { checkHrImport } from "./release-hr-import-browser.mjs";
 // The caller supplies a newly invited Lead in a blank disposable employer.
 export async function completeEmployerSetup(page, app, email) {
   if (new URL(app).hostname !== "localhost" || !email.endsWith("@example.test")) {
@@ -38,6 +39,7 @@ export async function completeEmployerSetup(page, app, email) {
     await dialog.getByRole("button",{name:"Save employee"}).click();
     await finished(key);
   }
+  await checkHrImport(page,wizard);
   for (const [key,label] of [["providers","Add to My Providers"],["programmes","Add to My Programmes"]]) {
     await stage(key).click();
     await wizard.getByRole("button",{name:label,exact:true}).first().click();

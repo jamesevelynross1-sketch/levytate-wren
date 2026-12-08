@@ -108,7 +108,7 @@ export function preparePeopleImport(result: PeopleImportResult, existing: readon
   return employees;
 }
 
-function parseCsv(value: string, delimiter: "," | "\t" = ",") {
+export function parseCsv(value: string, delimiter: "," | "\t" | ";" = ",") {
   const rows: string[][] = []; let row: string[] = []; let cell = ""; let quoted = false; let closed = false;
   for (let i = 0; i < value.length; i++) {
     const char = value[i];

@@ -28,6 +28,7 @@ sql(readFileSync("supabase/pilot-migrations/20261208140000_platform_administrato
 sql(readFileSync("supabase/pilot-migrations/20261208141000_platform_session_liveness.sql","utf8"));
 sql(readFileSync("supabase/pilot-migrations/20261208143000_email_callback_receipts.sql","utf8"));
 sql(readFileSync("supabase/pilot-migrations/20261208183500_employer_lead_setup_profile.sql","utf8"));
+sql(readFileSync("supabase/pilot-migrations/20261208193000_hr_directory_import.sql","utf8"));
 sql("notify pgrst, 'reload schema'");
 sql(`insert into public.levytate_organisations(name,slug,workspace_template) values('Synthetic platform','levytate-internal','levytate-platform') on conflict(slug) do nothing;
 insert into public.levytate_users(organisation_id,email,display_name,role,access_level,active,auth_binding_status)
@@ -163,7 +164,13 @@ try {
     check((await customer.request.get(app+"/api/levytate-platform/workspaces")).status() !== 200,"client has no platform directory access");
     check(sql(`select count(*) from public.levytate_users where id='${clientLead.id}' and role='Apprenticeship Lead' and auth_binding_status='bound' and invitation_status='consumed'`)==="1","invitation consumed for the exact customer membership");
     phase="all six employer setup steps as the invited Lead";
+    const identityCounts = () => sql("select (select count(*) from auth.users)::text || '/' || count(*)::text || '/' || coalesce(sum(invitation_generation),0)::text from public.levytate_users");
+    const beforePeopleImport = identityCounts();
     await completeEmployerSetup(clientPage,app,clientLead.email);
+    check(identityCounts()===beforePeopleImport,"150-row HR import and repeat uploads preserve authentication accounts and invitations");
+    check(sql(`select count(*) from public.levytate_employees e join public.levytate_employees m on m.organisation_id=e.organisation_id and m.id=e.manager_id
+      where e.hr_external_ids->>'hibob'='B003' and m.hr_external_ids->>'hibob'='B002'`)==="1","HR manager change persists on the existing employee");
+
     if (!/^[a-f0-9-]{36}$/i.test(clientLead.id)) throw Error("Expected synthetic Lead UUID");
     sql(readFileSync("tests/employer-setup-permissions.sql","utf8").replace("LEAD_ID",clientLead.id));
     check(true,"database rejects Employee, Line Manager and cross-employer profile changes");

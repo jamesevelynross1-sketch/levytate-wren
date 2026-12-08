@@ -88,7 +88,7 @@ export function EmployerSetupJourney({ progress, prioritiesPanel, onNavigate, on
             <EmployeesModule setupStage="manager" onSetupPeopleSaved={() => {}} />
           </> : null}
           {selected.key === "employees" ? <>
-            <StepNote title="Build the rest of your team" copy="Add employees in batches or use the existing CSV importer. Assign an active line manager to each new employee; you can continue adding people after the first save."/>
+            <StepNote title="Build the rest of your team" copy="Import an employee export from your HR system or add people individually. Assign an active line manager to each employee."/>
             <EmployeesModule setupStage="employees" onSetupPeopleSaved={() => {}} />
           </> : null}
           {selected.key === "providers" ? <>

@@ -18,6 +18,7 @@ import {
   TableAction,
 } from "@/components/levytate-mvp/MvpUi";
 import { useMvpWorkspace } from "@/components/levytate-mvp/MvpWorkspaceStore";
+import { HrPeopleImporter } from "./HrPeopleImporter";
 import { WorkspaceAccessPanel } from "@/components/levytate-mvp/WorkspaceAccessPanel";
 import { includesSearch, statusTone } from "@/components/levytate-mvp/module-utils";
 import type { LevyTateRecommendationResult } from "@/lib/levytate/ai/types";
@@ -258,7 +259,8 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
           </div>
         }
       />
-      {canWriteEmployees ? <section data-testid="people-import-entry" aria-label="Import employees from a spreadsheet"
+      {canWriteEmployees && meta?.storageMode === "supabase" ? <HrPeopleImporter /> : null}
+      {canWriteEmployees ? <details open={meta?.storageMode !== "supabase" || undefined} className="mb-4"><summary className="cursor-pointer text-sm font-semibold text-lt-secondary">Use the LevyTate CSV template</summary><section data-testid="people-import-entry" aria-label="Import employees from a spreadsheet"
         onDragOver={event=>{event.preventDefault();if(!saving)setDropHover(true);}}
         onDragLeave={event=>{event.preventDefault();setDropHover(false);}}
         onDrop={event=>{event.preventDefault();setDropHover(false);void choosePeopleFile(event.dataTransfer.files?.[0]);}}
@@ -286,7 +288,7 @@ export function EmployeesModule({ onStartDiscovery, onSetupPeopleSaved, onOpenDi
           </div>
         </div>
         {importComplete?<p role="status" className="mt-3 text-sm font-semibold text-lt-accent">{importComplete} employee{importComplete===1?"":"s"} imported successfully.</p>:null}
-      </section> : null}
+      </section></details> : null}
       {error && !draft && !peopleImport ? <p role="alert" className="mb-4 text-sm font-semibold text-lt-risk">{error}</p> : null}
 
       <ListResultsBar count={visible.length} total={directoryTotal} singular="employee" plural="employees" filtered={filtered} onReset={clearFilters}/>
