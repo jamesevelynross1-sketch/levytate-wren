@@ -458,7 +458,7 @@ export function normaliseProviderProgramme(programme: Partial<ProviderProgramme>
     expectedOutcomes: normaliseTagValues(programme.expectedOutcomes),
     deliveryModels: normaliseTagValues(programme.deliveryModels ?? programme.deliveryModel ?? programme.deliveryMode),
     regions: normaliseTagValues(programme.regions),
-    duration: programme.duration?.trim() || primaryStandard?.typicalDuration || "Duration to confirm",
+    duration: programme.duration?.trim() || "Duration to confirm",
     cohortOptions: normaliseTagValues(programme.cohortOptions),
     commercialNotes: programme.commercialNotes?.trim() || "Commercial notes to confirm.",
     fundingRoute: programme.fundingRoute ?? "Potentially funded through levy/co-investment",

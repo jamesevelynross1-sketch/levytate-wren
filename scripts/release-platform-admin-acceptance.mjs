@@ -164,6 +164,9 @@ try {
     check(sql(`select count(*) from public.levytate_users where id='${clientLead.id}' and role='Apprenticeship Lead' and auth_binding_status='bound' and invitation_status='consumed'`)==="1","invitation consumed for the exact customer membership");
     phase="all six employer setup steps as the invited Lead";
     await completeEmployerSetup(clientPage,app,clientLead.email);
+    if (!/^[a-f0-9-]{36}$/i.test(clientLead.id)) throw Error("Expected synthetic Lead UUID");
+    sql(readFileSync("tests/employer-setup-permissions.sql","utf8").replace("LEAD_ID",clientLead.id));
+    check(true,"database rejects Employee, Line Manager and cross-employer profile changes");
     check(true,"Lead completes all six employer setup steps and the dashboard survives reload");
     check((await customer.request.get(app+"/api/levytate-platform/workspaces")).status() !== 200,"completed setup preserves employer-only scope");
   } finally { await customer.close(); }

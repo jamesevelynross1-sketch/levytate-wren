@@ -72,21 +72,20 @@ function levelMarker(item: DirectoryProgramme) {
 }
 
 function standardLabel(item: DirectoryProgramme) {
-  return item.standard?.title || clean(item.programme.linkedStandardName) || "Standard information being reviewed";
+  return clean(item.programme.linkedStandardName) || item.standard?.title || "Standard information being reviewed";
 }
 
 function categoryLabel(item: DirectoryProgramme) {
   return clean(item.programme.route) || item.programme.targetIndustries[0] || item.provider.sectors[0] || "General";
 }
 
-function coverageLabel(programme: ProviderProgramme, provider: ProviderCatalogueRecord) {
-  const locations = unique([...programme.commercialProfile.locations, ...programme.regions, ...provider.regions]);
-  if (provider.providerType === "National provider" || locations.includes("England")) return "National delivery";
+function coverageLabel(programme: ProviderProgramme) {
+  const locations = unique([...programme.commercialProfile.locations, ...programme.regions]);
   return locations.join(", ") || "Location being reviewed";
 }
 
-function deliveryLabel(programme: ProviderProgramme, provider: ProviderCatalogueRecord) {
-  return unique([...programme.deliveryModels, ...provider.deliveryModels]).join(", ") || "Delivery model being reviewed";
+function deliveryLabel(programme: ProviderProgramme) {
+  return unique(programme.deliveryModels).join(", ") || "Delivery model being reviewed";
 }
 
 function durationLabel(programme: ProviderProgramme) {
@@ -168,7 +167,7 @@ export function EmployerProgrammeDirectory({ onRequest, initialView = "Programme
     levels: unique(directory.map(levelLabel)),
     providers: unique(directory.map((item) => item.provider.providerName)),
     delivery: unique(directory.flatMap((item) => item.programme.deliveryModels)),
-    locations: unique(directory.map((item) => coverageLabel(item.programme, item.provider))),
+    locations: unique(directory.map((item) => coverageLabel(item.programme))),
     categories: unique(directory.map(categoryLabel)),
   }), [directory]);
 
@@ -178,7 +177,7 @@ export function EmployerProgrammeDirectory({ onRequest, initialView = "Programme
       && (filters.level === "All" || levelLabel(item) === filters.level)
       && (filters.provider === "All" || item.provider.providerName === filters.provider)
       && (filters.delivery === "All" || item.programme.deliveryModels.includes(filters.delivery) || item.provider.deliveryModels.includes(filters.delivery))
-      && (filters.location === "All" || coverageLabel(item.programme, item.provider) === filters.location)
+      && (filters.location === "All" || coverageLabel(item.programme) === filters.location)
       && (filters.category === "All" || categoryLabel(item) === filters.category);
   }), [directory, filters]);
   const visibleResults = results.slice(0, visibleCount);
@@ -395,7 +394,7 @@ function ProgrammeCard({ item, selected, compared, comparisonFull, saving, onOpe
         <p className="text-xs font-medium text-lt-muted">Apprenticeship standard</p>
         <p className="mt-1 text-sm font-semibold leading-5 text-lt-ink">{standardLabel(item)}</p>
       </div>
-      <dl className="mt-4 grid gap-2.5 text-sm text-lt-muted"><Fact icon={Timer} label="Duration" value={durationLabel(item.programme)} /><Fact icon={Building2} label="Delivery" value={deliveryLabel(item.programme, item.provider)} /><Fact icon={MapPin} label="Coverage" value={coverageLabel(item.programme, item.provider)} /></dl>
+      <dl className="mt-4 grid gap-2.5 text-sm text-lt-muted"><Fact icon={Timer} label="Duration" value={durationLabel(item.programme)} /><Fact icon={Building2} label="Delivery" value={deliveryLabel(item.programme)} /><Fact icon={MapPin} label="Coverage" value={coverageLabel(item.programme)} /></dl>
       <div className="mt-auto grid gap-2 pt-5"><button type="button" onClick={onOpen} className="lt-button lt-primary">View programme</button><div className="flex flex-wrap gap-2"><button type="button" disabled={selected||saving} onClick={onAdd} className="lt-button lt-secondary min-w-0 flex-1">{selected ? "In My Programmes" : "Add to My Programmes"}</button><button type="button" disabled={!compared&&comparisonFull} aria-pressed={compared} title={!compared&&comparisonFull?"Remove an existing selection before adding another":undefined} aria-label={`${compared ? "Remove" : "Add"} ${item.programme.programmeName} ${compared ? "from" : "to"} comparison`} onClick={onCompare} className={`lt-button px-3 ${compared?"lt-primary":"lt-secondary"}`}><GitCompareArrows size={16} aria-hidden="true" /><span>{compared?"Added":"Compare"}</span></button></div></div>
     </article>
   );
@@ -409,28 +408,54 @@ function CardDetail({ label, value }: { label: string; value: string }) {
   return <div className="rounded-xl bg-[#f2f7f4] p-3"><dt className="text-xs font-semibold uppercase tracking-[0.09em] text-lt-muted">{label}</dt><dd className="mt-1 text-sm font-semibold leading-5 text-lt-ink">{value}</dd></div>;
 }
 
+function CatalogueSource({ url, label }: { url: string; label: string }) {
+  if (!/^https:\/\/[^/\s]+(?:\/|$)/i.test(url)) return null;
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-lt-accent hover:underline">{label}<ExternalLink size={14} aria-hidden="true" /></a>;
+}
+
 function ProgrammeDetail({ item, selected, onAdd, onBack, onProvider, onRequest }: { item: DirectoryProgramme; selected: boolean; onAdd: () => void; onBack: () => void; onProvider: () => void; onRequest?: () => void }) {
   const overview = clean(item.programme.fullDescription) || clean(item.programme.shortDescription) || missingInformation;
   return (
     <div className="mx-auto grid max-w-5xl gap-5">
       <Back onClick={onBack}>Back to Programmes &amp; Providers</Back>
       <header className="lt-panel p-6 text-lt-ink sm:p-8"><div className="flex flex-wrap gap-2"><Badge>{levelLabel(item)}</Badge><Badge>{verificationLabel(item.programme, item.provider)}</Badge></div><h1 className="mt-4 text-3xl font-semibold tracking-[-0.03em]">{item.programme.programmeName}</h1><button type="button" onClick={onProvider} className="mt-2 min-h-11 text-left text-sm font-semibold text-lt-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17786e]">Delivered by {item.provider.providerName}</button><p className="mt-3 max-w-3xl text-sm leading-7 text-lt-muted">{overview}</p><div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={selected} onClick={onAdd} className="min-h-11 rounded-xl bg-lt-ink px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1d3654] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17786e] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#607487]">{selected ? "In My Programmes" : "Add provider and programme"}</button>{onRequest ? <button type="button" onClick={onRequest} className="min-h-11 rounded-xl border border-[#17786e] bg-white px-5 text-sm font-semibold text-lt-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17786e]">Request proposals</button> : null}</div></header>
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><DetailFact label="Standard" value={standardLabel(item)} /><DetailFact label="Duration" value={durationLabel(item.programme)} /><DetailFact label="Delivery" value={deliveryLabel(item.programme, item.provider)} /><DetailFact label="Locations" value={coverageLabel(item.programme, item.provider)} /></section>
-      <section className="grid gap-5 lg:grid-cols-2"><Info title="Typical learner activities" items={unique([...item.programme.skillsDeveloped, ...item.programme.technologiesCovered])} /><Info title="Suitable roles or teams" items={unique([...item.programme.targetJobRoles, ...item.programme.commercialProfile.typicalDepartments])} /><Copy title="Employer considerations" value={clean(item.programme.commercialProfile.employerCommitment) || missingInformation} /><Copy title="Learner support" value={clean(item.programme.commercialProfile.idealAudience) || missingInformation} /><Copy title="Assessment model" value={clean(item.programme.commercialProfile.assessmentApproach) || missingInformation} /><Info title="Programme outcomes" items={unique([...item.programme.commercialProfile.keyOutcomes, ...item.programme.expectedOutcomes])} /></section>
+      <section className="lt-panel grid gap-4 p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Official apprenticeship standard</h2>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <DetailFact label="Standard" value={standardLabel(item)} />
+          <DetailFact label="Reference" value={item.programme.linkedStandardId || "Awaiting confirmation"} />
+          <DetailFact label="Maximum funding band" value={item.programme.fundingBand ? new Intl.NumberFormat("en-GB", {style:"currency",currency:"GBP",maximumFractionDigits:0}).format(item.programme.fundingBand) : "Awaiting confirmation"} />
+        </dl>
+        <p className="text-sm text-lt-muted">The band is the maximum for eligible training and assessment in England. The employer and provider agree the price.</p>
+        <CatalogueSource url={item.programme.officialUrl} label="View the official standard" />
+      </section>
+      <section className="lt-panel grid gap-4 p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Provider delivery</h2>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <DetailFact label="Programme duration" value={durationLabel(item.programme)} />
+          <DetailFact label="Training options" value={deliveryLabel(item.programme)} />
+          <DetailFact label="Locations" value={coverageLabel(item.programme)} />
+        </dl>
+        <CatalogueSource url={item.programme.sourceUrl} label="View the provider’s course listing" />
+      </section>
+      <section className="grid gap-5 lg:grid-cols-2"><Info title="Typical learner activities" items={unique([...item.programme.skillsDeveloped, ...item.programme.technologiesCovered])} /><Info title="Suitable roles or teams" items={unique([...item.programme.targetJobRoles, ...item.programme.commercialProfile.typicalDepartments])} /><Copy title="Employer considerations" value={clean(item.programme.commercialProfile.employerCommitment) || missingInformation} /><Copy title="Who it’s for" value={clean(item.programme.commercialProfile.idealAudience) || missingInformation} /><Copy title="Assessment model" value={clean(item.programme.commercialProfile.assessmentApproach) || missingInformation} /><Info title="Programme outcomes" items={unique([...item.programme.commercialProfile.keyOutcomes, ...item.programme.expectedOutcomes])} /></section>
     </div>
   );
 }
 
 function ProviderProfile({ provider, programmes, selected, onAdd, onBack, onProgramme, onRequest }: { provider: ProviderCatalogueRecord; programmes: DirectoryProgramme[]; selected: boolean; onAdd: () => void; onBack: () => void; onProgramme: (id: string) => void; onRequest?: () => void }) {
   const overview = clean(provider.commercialProfile.organisationDescription) || clean(provider.commercialProfile.positioningStatement) || "Further provider information is being reviewed.";
+  const registryUrl = provider.sourceUrls.find((url) =>
+    /^https:\/\/findapprenticeshiptraining\.apprenticeships\.education\.gov\.uk\/providers\/\d{8}$/.test(url));
   const employerSupport = unique(programmes.map((item) => item.programme.commercialProfile.employerCommitment));
   return (
     <div className="mx-auto grid max-w-5xl gap-5">
       <Back onClick={onBack}>Back to Programmes &amp; Providers</Back>
       <header className="lt-hero p-6 sm:p-8"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b8e1d3]">Provider profile</p><h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em]">{provider.providerName}</h1><dl className="mt-5 grid gap-3 sm:grid-cols-4"><QuickFact label="Programmes" value={String(programmes.length)} /><QuickFact label="Delivery" value={unique(provider.deliveryModels).slice(0, 2).join(", ") || "Being reviewed"} /><QuickFact label="Coverage" value={unique(provider.regions).slice(0, 2).join(", ") || "Being reviewed"} /><QuickFact label="Specialisms" value={unique(provider.specialisms).slice(0, 2).join(", ") || "Being reviewed"} /></dl><div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={selected} onClick={onAdd} className="min-h-11 rounded-xl bg-white px-5 text-sm font-semibold text-lt-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cfe9de] focus-visible:ring-offset-2 focus-visible:ring-offset-[#27456a] disabled:bg-[#cfe9de]">{selected ? "In My Providers" : "Add to My Providers"}</button>{onRequest ? <button type="button" onClick={onRequest} className="min-h-11 rounded-xl border border-white/50 px-5 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cfe9de]">Request proposal</button> : null}</div><details className="mt-5 border-t border-white/20 pt-3"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[#cfe9de] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cfe9de]">About this provider</summary><p className="max-w-3xl text-sm leading-7 text-white/80">{overview}</p></details></header>
       <section className="grid gap-5 lg:grid-cols-2"><Info title="Delivery approach" items={unique(provider.deliveryModels)} /><Info title="Geographic coverage" items={unique(provider.regions)} /><Info title="Learner support" items={unique(programmes.flatMap((item) => item.programme.commercialProfile.idealAudience ? [item.programme.commercialProfile.idealAudience] : []))} /><Info title="Employer support" items={employerSupport} /></section>
+      {registryUrl ? <CatalogueSource url={registryUrl} label={`View training provider record (UKPRN ${registryUrl.split("/").pop()})`} /> : null}
       {provider.website ? <a href={provider.website} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-[#edf7f3] px-4 text-sm font-semibold text-lt-accent">Visit provider website <ExternalLink size={15} /></a> : null}
-      <section className="lt-panel p-5 sm:p-6"><h2 className="text-xl font-semibold">Programmes available</h2>{programmes.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{programmes.map((item) => <button key={item.programme.id} type="button" onClick={() => onProgramme(item.programme.id)} className="min-h-24 rounded-2xl bg-[#f6f9f7] p-4 text-left hover:bg-[#edf7f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]"><span className="block text-sm font-semibold">{item.programme.programmeName}</span><span className="mt-2 block text-xs text-lt-muted">{levelLabel(item)} · {deliveryLabel(item.programme, item.provider)}</span></button>)}</div> : <p className="mt-4 text-sm text-lt-muted">No active programmes are currently listed for this provider.</p>}</section>
+      <section className="lt-panel p-5 sm:p-6"><h2 className="text-xl font-semibold">Programmes available</h2>{programmes.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{programmes.map((item) => <button key={item.programme.id} type="button" onClick={() => onProgramme(item.programme.id)} className="min-h-24 rounded-2xl bg-[#f6f9f7] p-4 text-left hover:bg-[#edf7f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159b8f]"><span className="block text-sm font-semibold">{item.programme.programmeName}</span><span className="mt-2 block text-xs text-lt-muted">{levelLabel(item)} · {deliveryLabel(item.programme)}</span></button>)}</div> : <p className="mt-4 text-sm text-lt-muted">No active programmes are currently listed for this provider.</p>}</section>
     </div>
   );
 }
@@ -441,8 +466,8 @@ function ProgrammeComparison({ items, onRemove, onOpen }: { items: DirectoryProg
     {label:"Level",value:levelLabel},
     {label:"Standard",value:standardLabel},
     {label:"Duration",value:item=>durationLabel(item.programme)},
-    {label:"Delivery",value:item=>deliveryLabel(item.programme,item.provider)},
-    {label:"Locations",value:item=>coverageLabel(item.programme,item.provider)},
+    {label:"Delivery",value:item=>deliveryLabel(item.programme)},
+    {label:"Locations",value:item=>coverageLabel(item.programme)},
     {label:"Verification",value:item=>verificationLabel(item.programme,item.provider)},
     {label:"Assessment",value:item=>clean(item.programme.commercialProfile.assessmentApproach)||"Being reviewed"},
   ];
