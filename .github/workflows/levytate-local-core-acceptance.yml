@@ -21,7 +21,11 @@ concurrency:
 
 jobs:
   native-core:
-    name: Verify guarded local PostgreSQL 17 and release migrations
+    name: Verify local PostgreSQL 17 and ${{ matrix.suite }} acceptance
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(github.ref_name == 'release/levytate-core-pilot-001-20261208' && '["core","platform"]' || '["core"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -104,6 +108,7 @@ jobs:
           echo 'PASS: local fictional employers and programme catalogue prepared'
 
       - name: Validate provider-delivery SQL candidate in rolled-back fictional transaction
+        if: matrix.suite == 'core'
         run: |
           node scripts/release-provider-delivery-local.mjs
           echo 'Provider delivery schema stays unapplied after the verification transaction.'
@@ -115,6 +120,7 @@ jobs:
           test -f node_modules/playwright/index.mjs
 
       - name: Start local-only email hook and application
+        if: matrix.suite == 'core'
         run: |
           set -euo pipefail
           node scripts/release-local-command.mjs hook >/dev/null 2>&1 &
@@ -133,6 +139,7 @@ jobs:
           exit 2
 
       - name: Exercise genuine fictional Employee, Manager and Lead flows
+        if: matrix.suite == 'core'
         env:
           RELEASE_LEARNER_JOURNEY: "true"
           RELEASE_FINANCE_JOURNEY: "true"
@@ -144,7 +151,7 @@ jobs:
           node scripts/release-local-command.mjs browser
 
       - name: Stop local-only app and email hook
-        if: always()
+        if: always() && matrix.suite == 'core'
         run: |
           for variable in LEVYTATE_APP_PID LEVYTATE_HOOK_PID; do
             pid="${!variable:-}"
@@ -152,16 +159,19 @@ jobs:
           done
 
       - name: Activate provider candidate on disposable LOCAL database only
+        if: matrix.suite == 'core'
         env:
           RELEASE_PROVIDER_DELIVERY_LOCAL_ENABLE: "true"
         run: node scripts/release-provider-delivery-activate-local.mjs
 
       - name: Create one fictional provider with an employer grant
+        if: matrix.suite == 'core'
         env:
           RELEASE_PROVIDER_DELIVERY_LOCAL_ENABLE: "true"
         run: node scripts/release-local-command.mjs provider-seed
 
       - name: Start new local-only app and email hook for provider Core acceptance
+        if: matrix.suite == 'core'
         env:
           LEVYTATE_PROVIDER_DELIVERY_ENABLED: "true"
           RELEASE_PROVIDER_DELIVERY_LOCAL_ENABLE: "true"
@@ -183,6 +193,7 @@ jobs:
           exit 2
 
       - name: Exercise genuine fictional provider -> employer review -> revocation
+        if: matrix.suite == 'core'
         env:
           RELEASE_PROVIDER_DELIVERY_LOCAL_ENABLE: "true"
           LEVYTATE_PROVIDER_DELIVERY_ENABLED: "true"
@@ -191,7 +202,7 @@ jobs:
         run: node scripts/release-local-command.mjs provider-browser
 
       - name: Stop local-only provider app and email hook
-        if: always()
+        if: always() && matrix.suite == 'core'
         run: |
           for variable in LEVYTATE_APP_PID LEVYTATE_HOOK_PID; do
             pid="${!variable:-}"
@@ -199,6 +210,7 @@ jobs:
           done
 
       - name: Verify pinned PostgreSQL 17 backup / restore clients
+        if: matrix.suite == 'core'
         run: |
           set -euo pipefail
           bin=/usr/lib/postgresql/17/bin
@@ -230,6 +242,7 @@ jobs:
           "$bin/pg_restore" --version | grep -q ' 17\.'
 
       - name: Verify encrypted recovery and isolated restore of provider progress
+        if: matrix.suite == 'core'
         env:
           RELEASE_RECOVERY_DATABASE: levytate_release_recovery_provider_v2
           RELEASE_PG_BIN: /usr/lib/postgresql/17/bin
@@ -239,7 +252,7 @@ jobs:
           echo 'PASS: restricted local backup, AES-GCM archive verification and separate restored database; not hosted recovery.'
 
       - name: Verify permanent platform administrator, TOTP and two independent clients
-        if: github.ref_name == 'release/levytate-core-pilot-001-20261208'
+        if: matrix.suite == 'platform'
         env:
           LEVYTATE_PLATFORM_MFA_REQUIRED: "true"
         run: |
@@ -256,7 +269,7 @@ jobs:
           node scripts/release-platform-admin-acceptance.mjs
 
       - name: Upload synthetic screenshots only (no session data, logs or credentials)
-        if: always() && (github.ref_name == 'codex/levytate-free-staging-20261124' || github.ref_name == 'codex/levytate-finance-visual-qa-20261126' || github.ref_name == 'release/levytate-core-pilot-001-20261208') && env.RELEASE_LOCAL_RUNTIME != ''
+        if: always() && (github.ref_name == 'codex/levytate-free-staging-20261124' || github.ref_name == 'codex/levytate-finance-visual-qa-20261126' || github.ref_name == 'release/levytate-core-pilot-001-20261208') && env.RELEASE_LOCAL_RUNTIME != '' && matrix.suite == 'core'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: levytate-synthetic-visual-evidence

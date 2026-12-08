@@ -60,7 +60,7 @@ try {
   await page.getByRole("button",{name:"Continue with authenticator"}).click();
   const begin = await enrolled;
   if (!begin.ok()) {
-    const {message} = await begin.json().catch(() => ({}));
+    const {message, reference} = await begin.json().catch(() => ({}));
     const labels = new Map([
       ["Authenticator verification is disabled in the identity provider. Contact the platform owner.", "provider-setting"],
       ["The platform designation is unavailable.", "designation"],
@@ -69,14 +69,31 @@ try {
       ["Sign in again to start verification.", "challenge-cookie"],
       ["Administrator verification is temporarily unavailable. Sign in again if the problem persists.", "dependency"],
     ]);
-    throw new CheckFailure("enrolment HTTP "+begin.status()+" "+(labels.get(message) ?? "other"));
+    // Inspect only this disposable fixture. Emit HTTP statuses and data shapes.
+    const challengeCookie = (await context.cookies(app)).find(c => c.name === "levytate_platform_verification");
+    if (challengeCookie) {
+      const headers = {apikey: state.env.ANON_KEY, Authorization: "Bearer "+challengeCookie.value, "Content-Type":"application/json"};
+      const userProbe = await fetch(state.env.API_URL+"/auth/v1/user", {headers, redirect:"manual"});
+      const u = await userProbe.json().catch(() => ({}));
+      const factorProbe = await fetch(state.env.API_URL+"/auth/v1/factors", {headers, method:"POST", redirect:"manual",body:JSON.stringify({factor_type:"totp",issuer:"LevyTate",friendly_name:"Synthetic diagnostic"})});
+      const f = await factorProbe.json().catch(() => ({}));
+      console.log("Local provider diagnostic", {userStatus:userProbe.status, ownerMatches:u.email===email, enrolmentStatus:factorProbe.status,
+        hasSetupKey:typeof f.totp?.secret==="string", hasRedirect:factorProbe.headers.has("location"), disabled:f.error_code==="mfa_totp_enroll_not_enabled"});
+    }
+    throw new CheckFailure("enrolment HTTP "+begin.status()+" "+(labels.get(message) ?? "other")+" "+(/^(identity|enrolment|challenge)-(connection|provider|rejected)$|^(security-controls|directory|verification)$/.test(reference ?? "") ? reference : "unspecified"));
   }
   check(true, "authenticator enrolment response received");
   const setup=await page.locator("code").innerText({timeout:15000});
   await page.getByLabel("Six-digit code").fill(totp(setup));
   const verified=page.waitForResponse(r=>r.url().endsWith("/api/levytate-auth/platform-verification")&&r.request().method()==="POST");
   await page.getByRole("button",{name:"Verify and open administration"}).click();
-  check((await verified).status()===200,"authenticator verified and privileged session issued");
+  const verifiedResponse = await verified;
+  if (!verifiedResponse.ok()) {
+    const result = await verifiedResponse.json().catch(() => ({}));
+    const ref = /^(directory|verification|security-controls|challenge-provider|challenge-rejected)$/.test(result.reference ?? "") ? result.reference : "unspecified";
+    throw new CheckFailure("verification HTTP "+verifiedResponse.status()+" "+ref);
+  }
+  check(true,"authenticator verified and privileged session issued");
   phase="client administration";
   check((await context.request.get(app+"/api/levytate-platform/workspaces")).ok(),"verified administrator can list clients");
   for (const label of ["alpha","bravo"]) {

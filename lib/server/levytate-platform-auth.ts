@@ -1,7 +1,7 @@
 import "server-only";
 import { createLevyTateBetaSession, normaliseBetaEmail } from "@/lib/levytate/config/beta-access";
 import { findAuthIdentityByEmail } from "@/lib/server/levytate-auth-directory";
-import { getLevyTateSupabaseConfig, supabaseFetchJson } from "@/lib/server/levytate-supabase";
+import { getLevyTateSupabaseConfig, supabaseFetchJson, supabaseSelect } from "@/lib/server/levytate-supabase";
 import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
 
 export const platformChallengeCookie = "levytate_platform_verification";
@@ -17,7 +17,7 @@ export function platformMfaRequired() {
 }
 
 export class PlatformVerificationError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly reference?: string) { super(message); }
 }
 function config() {
   const value = getLevyTateSupabaseConfig();
@@ -36,10 +36,11 @@ export async function requestDesignatedAdminEmail(email: string, redirectTo: str
 async function userAuth<T>(path: string, access: string, body?: object): Promise<T> {
   if (!access) throw new PlatformVerificationError("Sign in again to continue.", 401);
   const db = config();
+  const step = path === "user" ? "identity" : path === "factors" ? "enrolment" : "challenge";
   const response = await fetch(`${db.url}/auth/v1/${path}`, {
     method: body ? "POST" : "GET", headers: { ...serviceKeyHeaders(db.serviceRoleKey), Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
-  });
+  }).catch(() => { throw new PlatformVerificationError("Verification is temporarily unavailable.", 503, step + "-connection"); });
   if (!response.ok) {
     const failure = await response.json().catch(() => ({})) as { error_code?: string };
     if (failure.error_code === "mfa_totp_enroll_not_enabled" || failure.error_code === "mfa_totp_verify_not_enabled"
@@ -47,8 +48,8 @@ async function userAuth<T>(path: string, access: string, body?: object): Promise
       throw new PlatformVerificationError("Authenticator verification is disabled in the identity provider. Contact the platform owner.", 503);
     }
     if (response.status === 429) throw new PlatformVerificationError("Too many attempts. Try again later.", 429);
-    if (response.status >= 500) throw new PlatformVerificationError("Verification is temporarily unavailable.", 503);
-    throw new PlatformVerificationError("Verification failed. Check your code or sign in again.", 403);
+    if (response.status >= 500) throw new PlatformVerificationError("Verification is temporarily unavailable.", 503, step + "-provider");
+    throw new PlatformVerificationError("Verification failed. Check your code or sign in again.", 403, step + "-rejected");
   }
   return response.json() as Promise<T>;
 }
@@ -56,11 +57,21 @@ async function userAuth<T>(path: string, access: string, body?: object): Promise
 async function currentPlatformIdentity(access: string) {
   const user = await userAuth<AuthUser>("user", access);
   const email = normaliseBetaEmail(user.email ?? "");
-  const query = new URLSearchParams({select:"id,auth_subject,auth_binding_status,levytate_organisations!inner(slug,status,workspace_template)",email:`eq.${email}`,role:"eq.Platform Admin",active:"eq.true",access_level:"eq.beta_admin","levytate_organisations.slug":"eq.levytate-internal","levytate_organisations.status":"eq.Active","levytate_organisations.workspace_template":"neq.levytate-client-v1",limit:"2"});
-  const members = await supabaseFetchJson<{ id: string; auth_subject: string | null; auth_binding_status: string }[]>(config(), `levytate_users?${query}`, { cache:"no-store" });
-  const m = members[0];
-  if (!email || !uuid.test(user.id) || members.length !== 1 || !((m.auth_binding_status === "pending" && !m.auth_subject) || (m.auth_binding_status === "bound" && m.auth_subject === user.id)))
+  const database = config();
+  const members = await supabaseSelect<{organisation_id:string; auth_subject:string|null; auth_binding_status:string}>(database, "levytate_users", new URLSearchParams({
+    select: "organisation_id,auth_subject,auth_binding_status", email: `eq.${email}`,
+    role: "eq.Platform Admin", active: "eq.true", access_level: "eq.beta_admin", limit: "2",
+  }));
+  const [m] = members;
+  if (!email || !uuid.test(user.id) || members.length !== 1
+    || !((m.auth_binding_status === "pending" && !m.auth_subject) || (m.auth_binding_status === "bound" && m.auth_subject === user.id))) {
     throw new PlatformVerificationError("The platform designation is unavailable.", 403);
+  }
+  const organisations = await supabaseSelect<{id:string}>(database, "levytate_organisations", new URLSearchParams({
+    select: "id", id: `eq.${m.organisation_id}`, slug: "eq.levytate-internal", status: "eq.Active",
+    workspace_template: "neq.levytate-client-v1", limit: "1",
+  }));
+  if (organisations.length !== 1) throw new PlatformVerificationError("The platform designation is unavailable.", 403);
   return { user, bound: m.auth_binding_status === "bound" };
 }
 

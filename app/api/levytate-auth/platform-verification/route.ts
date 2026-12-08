@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { levytateBetaSessionCookie, levytateBetaSessionMaxAge } from "@/lib/levytate/config/beta-access";
 import { levytateSupabaseAccessCookie, levytateSupabaseRefreshCookie } from "@/lib/server/levytate-auth";
 import { setLevyTateAuthCookies } from "@/lib/server/levytate-auth-cookies";
-import { checkPlatformVerificationLimit } from "@/lib/server/levytate-auth-rate-limit";
+import { LevyTateSupabaseError } from "@/lib/server/levytate-supabase";
+import { checkPlatformVerificationLimit, LevyTateRateLimitStoreError } from "@/lib/server/levytate-auth-rate-limit";
 import { ClientRequestError, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
 import { beginPlatformVerification, platformChallengeCookie, PlatformVerificationError, platformMfaRequired, verifyPlatformCode } from "@/lib/server/levytate-platform-auth";
 
@@ -34,7 +35,10 @@ export async function POST(request: Request) {
     ]);
     return response;
   } catch (error) {
-    if (error instanceof PlatformVerificationError || error instanceof ClientRequestError) return reply({message:error.message},error.status);
-    return reply({message:"Administrator verification is temporarily unavailable. Sign in again if the problem persists."},503);
+    if (error instanceof PlatformVerificationError) return reply({message:error.message, reference:error.reference},error.status);
+    if (error instanceof ClientRequestError) return reply({message:error.message},error.status);
+    const reference = error instanceof LevyTateRateLimitStoreError ? "security-controls"
+      : error instanceof LevyTateSupabaseError ? "directory" : "verification";
+    return reply({message:"Administrator verification is temporarily unavailable. Sign in again if the problem persists.", reference},503);
   }
 }
