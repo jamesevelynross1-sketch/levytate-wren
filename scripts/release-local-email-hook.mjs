@@ -18,7 +18,7 @@ if(!fixture.synthetic||fixture.environment!=="local"||!/^[-a-f0-9]{36}$/.test(fi
 const callbacks=new Map(fixture.tenants.flatMap(tenant=>tenant.users.map(user=>[user.email,"http://localhost:3107/levytate/auth/callback"])));
 for(const key of["primary","secondary"])callbacks.set(`release.${fixture.run}.provider.${key}@example.test`,"http://localhost:3107/levytate/provider/auth/callback");
 if (process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true") {
-  callbacks.set(`release.${fixture.run}.platform@example.test`,"http://localhost:3107/levytate/auth/callback");
+  for (const account of ["platform", "alpha"]) callbacks.set(`release.${fixture.run}.${account}@example.test`, "http://localhost:3107/levytate/auth/callback");
 }
 const lifecyclePath=`${root}/lifecycle-fixture-manifest.json`;
 if(existsSync(lifecyclePath)){
@@ -50,7 +50,12 @@ async function deliver(to, token, type, callback) {
     socket.write("MAIL FROM:<levytate-local@example.test>\r\n"); await reply(250);
     socket.write(`RCPT TO:<${to}>\r\n`); await reply(250);
     socket.write("DATA\r\n"); await reply(354);
-    const url = new URL(callback); url.searchParams.set("token_hash", token); url.searchParams.set("type", type);
+    const hosted = process.env.LEVYTATE_PLATFORM_MFA_REQUIRED === "true"
+      && ["platform", "alpha"].some(account => to === `release.${fixture.run}.${account}@example.test`);
+    const url = hosted ? new URL("/auth/v1/verify", state.env.API_URL) : new URL(callback);
+    if (hosted) url.searchParams.set("redirect_to", callback);
+    url.searchParams.set(hosted ? "token" : "token_hash", token);
+    url.searchParams.set("type", type);
     socket.write(`From: LevyTate Local <levytate-local@example.test>\r\nTo: <${to}>\r\nSubject: LevyTate local acceptance sign-in\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Local synthetic acceptance only.</p><a href="${url.href}">Sign in to LevyTate</a>\r\n.\r\n`);
     await reply(250); socket.write("QUIT\r\n"); await reply(221);
   } finally { socket.destroy(); }

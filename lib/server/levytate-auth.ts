@@ -1,11 +1,11 @@
 import { platformMfaRequired, platformSessionIsActive, platformSessionFromVerifiedToken, requestDesignatedAdminEmail } from "@/lib/server/levytate-platform-auth";
 import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createLevyTateBetaSession, normaliseBetaEmail, type LevyTateBetaAccessLevel, type LevyTateBetaSession } from "@/lib/levytate/config/beta-access";
 import { parseMvpUserRole } from "@/lib/levytate/mvp/rbac";
 import { validateIdentityMembership } from "@/lib/server/levytate-identity-policy";
 import { invitationAllowsActivation, type ClientInvitationFields } from "@/lib/levytate/mvp/invitations";
-import { getLevyTateSupabaseConfig, supabaseInsert, supabaseSelect, supabaseUpdate } from "@/lib/server/levytate-supabase";
+import { getLevyTateSupabaseConfig, supabaseFetchJson, supabaseInsert, supabaseSelect, supabaseUpdate } from "@/lib/server/levytate-supabase";
 import { checkProspectSessionAccess } from "@/lib/server/levytate-prospect-access";
 import { recordAuthenticationEmailAccepted, recordAuthenticationEmailRequest, shouldSuppressAuthenticationEmail } from "@/lib/server/levytate-auth-email-delivery";
 import { authProviderRequest } from "@/lib/server/levytate-auth-provider-request";
@@ -71,11 +71,48 @@ export async function requestEmployerSignIn(emailInput: string, redirectTo: stri
   }
 }
 
-export async function verifyEmployerMagicLink(tokenHash: string, type: string) {
+export async function verifyEmployerMagicLink(tokenHash: string, type: string, expectedEmail?: string) {
   if (!tokenHash || !["email", "magiclink", "signup", "invite"].includes(type)) throw new LevyTateAuthError("invalid_link", "This sign-in link is invalid or has expired.", 400);
   const response = await authFetch("verify", { method: "POST", body: JSON.stringify({ token_hash: tokenHash, type }) });
   if (!response.ok) throw new LevyTateAuthError("invalid_link", "This sign-in link is invalid or has expired.", 401);
   const auth = await response.json() as AuthSessionResponse;
+  if (expectedEmail && normaliseBetaEmail(auth.user.email ?? "") !== normaliseBetaEmail(expectedEmail)) throw invalidEmailLink();
+  return bindVerifiedIdentity(auth);
+}
+
+function invalidEmailLink() {
+  return new LevyTateAuthError("invalid_link", "The email link could not be confirmed. Request a fresh sign-in link.", 401);
+}
+
+// Read session_id only from a token just validated by GoTrue or returned by its
+// refresh endpoint. The database independently checks subject, session and AMR.
+function verifiedSessionId(token: string) {
+  const id = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")).session_id;
+  if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw invalidEmailLink();
+  return id;
+}
+
+export async function verifyHostedEmailSession(access: string, refresh: string, expectedEmail: string, browserNonce: string) {
+  const userResponse = await authFetch("user", { headers: { Authorization: `Bearer ${access}` } });
+  if (!userResponse.ok) throw invalidEmailLink();
+  const user = await userResponse.json() as AuthUser & {email_confirmed_at?: string};
+  const email = normaliseBetaEmail(expectedEmail);
+  if (!user.id || !user.email_confirmed_at || normaliseBetaEmail(user.email ?? "") !== email) throw invalidEmailLink();
+
+  const sessionId = verifiedSessionId(access);
+  const rotated = await authFetch("token?grant_type=refresh_token", {
+    method: "POST", body: JSON.stringify({ refresh_token: refresh }),
+  });
+  if (!rotated.ok) throw invalidEmailLink();
+  const auth = await rotated.json() as AuthSessionResponse;
+  if (auth.user.id !== user.id || normaliseBetaEmail(auth.user.email ?? "") !== email
+      || verifiedSessionId(auth.access_token) !== sessionId) throw invalidEmailLink();
+  const accepted = await supabaseFetchJson<boolean>(config(), "rpc/levytate_claim_email_callback", {
+    method: "POST", body: JSON.stringify({
+      p_subject: user.id, p_session: sessionId, p_browser_hash: createHash("sha256").update(browserNonce).digest("hex"),
+    }),
+  });
+  if (accepted !== true) throw invalidEmailLink();
   return bindVerifiedIdentity(auth);
 }
 

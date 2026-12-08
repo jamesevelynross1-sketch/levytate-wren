@@ -44,10 +44,10 @@ export async function checkMagicLinkRequestLimits(request: Request, email: strin
   ]);
 }
 
-export async function checkCallbackAttemptLimit(request: Request) {
+export async function checkCallbackAttemptLimit(request: Request, proofKey?: string) {
   const transport = await consumeChecks([
     check("magic_link.callback.transport", networkRateLimitKey(request), "/levytate/auth/callback", "callback_transport_rate_limited", levyTateAuthRateLimits.callbackTransportNetwork),
-    check("magic_link.callback.token", rateLimitKey("callback_token", (new URL(request.url).searchParams.get("token_hash") ?? "missing").slice(0, 2048)), "/levytate/auth/callback", "callback_replay_rate_limited", levyTateAuthRateLimits.callbackToken),
+    check("magic_link.callback.token", rateLimitKey("callback_token", (proofKey ?? new URL(request.url).searchParams.get("token_hash") ?? "missing").slice(0, 4096)), "/levytate/auth/callback", "callback_replay_rate_limited", levyTateAuthRateLimits.callbackToken),
   ]);
   if (!transport.allowed) return transport;
   // Successful callbacks must not consume the invalid-link budget for everyone
