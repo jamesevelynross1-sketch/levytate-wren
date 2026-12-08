@@ -56,7 +56,22 @@ try {
   check(new URL(page.url()).pathname==="/levytate/platform/verify","email proof leads to authenticator");
   check((await context.request.get(app+"/api/levytate-platform/workspaces")).status()===401,"client directory requires second factor");
   phase="authenticator enrolment";
+  const enrolled = page.waitForResponse(r => r.url().endsWith("/api/levytate-auth/platform-verification") && r.request().method() === "POST", {timeout:30000});
   await page.getByRole("button",{name:"Continue with authenticator"}).click();
+  const begin = await enrolled;
+  if (!begin.ok()) {
+    const {message} = await begin.json().catch(() => ({}));
+    const labels = new Map([
+      ["Authenticator verification is disabled in the identity provider. Contact the platform owner.", "provider-setting"],
+      ["The platform designation is unavailable.", "designation"],
+      ["Verification failed. Check your code or sign in again.", "provider-denied"],
+      ["This request did not originate from this application. Reload and try again.", "origin"],
+      ["Sign in again to start verification.", "challenge-cookie"],
+      ["Administrator verification is temporarily unavailable. Sign in again if the problem persists.", "dependency"],
+    ]);
+    throw new CheckFailure("enrolment HTTP "+begin.status()+" "+(labels.get(message) ?? "other"));
+  }
+  check(true, "authenticator enrolment response received");
   const setup=await page.locator("code").innerText({timeout:15000});
   await page.getByLabel("Six-digit code").fill(totp(setup));
   const verified=page.waitForResponse(r=>r.url().endsWith("/api/levytate-auth/platform-verification")&&r.request().method()==="POST");

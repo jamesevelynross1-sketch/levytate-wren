@@ -40,9 +40,16 @@ async function userAuth<T>(path: string, access: string, body?: object): Promise
     method: body ? "POST" : "GET", headers: { ...serviceKeyHeaders(db.serviceRoleKey), Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new PlatformVerificationError(response.status === 429 ? "Too many attempts. Try again later."
-    : response.status >= 500 ? "Verification is temporarily unavailable." : "Verification failed. Check your code or sign in again.",
-    response.status === 429 ? 429 : response.status >= 500 ? 503 : 403);
+  if (!response.ok) {
+    const failure = await response.json().catch(() => ({})) as { error_code?: string };
+    if (failure.error_code === "mfa_totp_enroll_not_enabled" || failure.error_code === "mfa_totp_verify_not_enabled"
+      || failure.error_code === "mfa_totp_enroll_disabled" || failure.error_code === "mfa_totp_verify_disabled") {
+      throw new PlatformVerificationError("Authenticator verification is disabled in the identity provider. Contact the platform owner.", 503);
+    }
+    if (response.status === 429) throw new PlatformVerificationError("Too many attempts. Try again later.", 429);
+    if (response.status >= 500) throw new PlatformVerificationError("Verification is temporarily unavailable.", 503);
+    throw new PlatformVerificationError("Verification failed. Check your code or sign in again.", 403);
+  }
   return response.json() as Promise<T>;
 }
 
