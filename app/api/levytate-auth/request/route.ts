@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { levyTateAuthCallbackUrl } from "@/lib/levytate/hosts";
 import { genericSignInRequestMessage, requestEmployerSignIn } from "@/lib/server/levytate-auth";
 import { checkMagicLinkRequestLimits, LevyTateRateLimitStoreError } from "@/lib/server/levytate-auth-rate-limit";
-import { ClientRequestError, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
-import { applicationRequestUrl } from "@/lib/server/levytate-request-origin";
+import { ClientRequestError, emailCallbackForRequest, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
 import { AuthenticationDependencyError } from "@/lib/server/levytate-auth-provider-request";
 
 const waitMessage = "Please wait before requesting another sign-in link.";
@@ -15,9 +13,10 @@ export async function POST(request: Request) {
     const body = await readBrowserJson(request, 4096);
     requireActionKeys(body, ["email"]);
     if (typeof body.email !== "string" || !body.email.trim()) return generic;
+    const callback = emailCallbackForRequest(request, "/levytate/auth/callback");
     const rateLimit = await checkMagicLinkRequestLimits(request, body.email);
     if (!rateLimit.allowed) return NextResponse.json({ ok: false, message: waitMessage }, { status: 429 });
-    await requestEmployerSignIn(body.email, levyTateAuthCallbackUrl(applicationRequestUrl(request).href, "/levytate/auth/callback"));
+    await requestEmployerSignIn(body.email, callback);
   } catch (error) {
     if (error instanceof ClientRequestError) return NextResponse.json({ ok: false, message: error.message }, { status: error.status });
     if (error instanceof AuthenticationDependencyError) return NextResponse.json({ ok: false, message: error.message }, { status: error.status });

@@ -13,8 +13,8 @@ import { GET as employerGet, POST as employerPost } from "@/app/api/levytate-wor
 import { GET as platformGet, POST as platformPost, PATCH as platformPatch } from "@/app/api/levytate-platform/workspaces/route";
 
 const origin = "https://candidate.vercel.app";
-function request(method: string, body?: unknown, account = "previous@example.test") {
-  return new Request(`${origin}/api/account`, { method, headers: { origin, "content-type": "application/json", "x-levytate-account": account }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+function request(method: string, body?: unknown, account = "previous@example.test", requestOrigin = origin) {
+  return new Request(`${requestOrigin}/api/account`, { method, headers: { origin: requestOrigin, "content-type": "application/json", "x-levytate-account": account }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 beforeEach(() => {
   vi.resetAllMocks(); vi.stubEnv("VERCEL_ENV", "preview"); vi.stubEnv("VERCEL_URL", "candidate.vercel.app");
@@ -40,6 +40,22 @@ describe("retained account-administration forms", () => {
     for (const result of [await platformGet(request("GET")), await platformPost(request("POST", {})), await platformPatch(request("PATCH", {}))]) expect(result.status).toBe(403);
     expect(boundary.write).not.toHaveBeenCalled();
     expect(boundary.list).not.toHaveBeenCalled();
+  });
+  it.each([employerPost, platformPost])("only sends production invitations from the customer domain", async (post) => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "a".repeat(40));
+    vi.stubEnv("LEVYTATE_PILOT_ACCEPTANCE_SHA", "a".repeat(40));
+    const body = { action: "invite_user", userId: "synthetic", requestId: "single-request", expectedGeneration: 0 };
+    const internal = await post(request("POST", body, "current@example.test"));
+    expect(internal.status).toBe(409);
+    expect(await internal.text()).toContain("Open app.levytate.co.uk");
+    expect(boundary.write).not.toHaveBeenCalled();
+
+    const publicOrigin = "https://app.levytate.co.uk";
+    const published = await post(request("POST", body, "current@example.test", publicOrigin));
+    expect(published.status).toBe(200);
+    expect(boundary.write).toHaveBeenCalledOnce();
+    expect(boundary.write.mock.calls[0][2]).toBe(publicOrigin + "/levytate/auth/callback");
   });
   it("preserves a confirmed retry for the same normalised account", async () => {
     boundary.write.mockResolvedValue({ id: "confirmed-user" });

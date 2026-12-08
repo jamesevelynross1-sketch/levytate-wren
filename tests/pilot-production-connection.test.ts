@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getLevyTateSupabaseConfig } from "@/lib/server/levytate-supabase";
 import { serviceKeyHeaders } from "@/lib/server/levytate-service-key-headers";
-import { isLevyTateAuthCookieHost, levyTateAuthCallbackUrl } from "@/lib/levytate/hosts";
+import { emailCallbackForRequest } from "@/lib/server/levytate-request-boundary";
+import { isLevyTateAuthCookieHost, levyTateAuthCallbackUrl, levyTateEmployerSignInUrl, levyTateProviderSignInUrl } from "@/lib/levytate/hosts";
 import { isProviderDeliveryEnvironmentEnabled } from "@/lib/server/levytate-provider-delivery";
 import { providerCollaborationEnabled } from "@/lib/server/levytate-provider-collaboration";
 
@@ -23,7 +24,7 @@ describe("Pilot 001 production boundaries", () => {
     expect(serviceKeyHeaders("legacy")).toEqual({ apikey: "legacy", Authorization: "Bearer legacy" });
   });
 
-  it("binds callbacks only to the pinned protected candidate or configured live origin", () => {
+  it("keeps protected checks isolated and issues production email only on the customer domain", () => {
     const sha = "a".repeat(40);
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("LEVYTATE_APP_BASE_URL", "https://app.levytate.co.uk");
@@ -32,7 +33,16 @@ describe("Pilot 001 production boundaries", () => {
     vi.stubEnv("LEVYTATE_PILOT_ACCEPTANCE_SHA", sha);
     const path = "/levytate/auth/callback";
     expect(isLevyTateAuthCookieHost("pilot-candidate.vercel.app")).toBe(true);
-    expect(levyTateAuthCallbackUrl("https://pilot-candidate.vercel.app/login", path)).toBe("https://pilot-candidate.vercel.app" + path);
+    const internal = new Request("https://pilot-candidate.vercel.app/login");
+    const publicRequest = new Request("https://app.levytate.co.uk/login");
+    vi.stubEnv("LEVYTATE_APP_BASE_URL", "https://pilot-candidate.vercel.app");
+    for (const callbackPath of [path, "/levytate/provider/auth/callback"] as const) {
+      expect(levyTateAuthCallbackUrl(internal.url, callbackPath)).toBe("https://app.levytate.co.uk" + callbackPath);
+      expect(() => emailCallbackForRequest(internal, callbackPath)).toThrow("Open app.levytate.co.uk");
+      expect(emailCallbackForRequest(publicRequest, callbackPath)).toBe("https://app.levytate.co.uk" + callbackPath);
+    }
+    expect(levyTateEmployerSignInUrl()).toBe("https://app.levytate.co.uk/login");
+    expect(levyTateProviderSignInUrl()).toBe("https://app.levytate.co.uk/levytate/provider/login");
     expect(isLevyTateAuthCookieHost("other.vercel.app")).toBe(false);
     expect(levyTateAuthCallbackUrl("https://app.levytate.co.uk/login", path)).toBe("https://app.levytate.co.uk" + path);
     vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "b".repeat(40));

@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { ClientRequestError, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
-import { applicationRequestUrl } from "@/lib/server/levytate-request-origin";
-import { levyTateAuthCallbackUrl } from "@/lib/levytate/hosts";
+import { ClientRequestError, emailCallbackForRequest, readBrowserJson, requireActionKeys } from "@/lib/server/levytate-request-boundary";
 import { checkMagicLinkRequestLimits, LevyTateRateLimitStoreError } from "@/lib/server/levytate-auth-rate-limit";
 import { genericProviderSignInMessage, requestProviderSignIn } from "@/lib/server/levytate-provider-auth";
 
@@ -14,9 +12,10 @@ export async function POST(request: Request) {
     const body = await readBrowserJson(request, 2 * 1024);
     requireActionKeys(body, ["email"]);
     if (typeof body.email !== "string" || !body.email.trim() || body.email.length > 254) return generic;
+    const callback = emailCallbackForRequest(request, "/levytate/provider/auth/callback");
     const limit = await checkMagicLinkRequestLimits(request, body.email);
     if (!limit.allowed) return noStore({ ok: false, message: waitMessage }, 429);
-    await requestProviderSignIn(body.email, levyTateAuthCallbackUrl(applicationRequestUrl(request).href, "/levytate/provider/auth/callback"));
+    await requestProviderSignIn(body.email, callback);
   } catch (error) {
     if (error instanceof ClientRequestError) return noStore({ ok: false, message: error.message }, error.status);
     if (error instanceof LevyTateRateLimitStoreError) {

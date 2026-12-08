@@ -1,7 +1,7 @@
 import { BoundedJsonBodyError, readBoundedJson } from "@/lib/server/bounded-json";
 import { checkAuthenticatedWriteLimit, LevyTateRateLimitStoreError } from "@/lib/server/levytate-auth-rate-limit";
 import { applicationRequestOrigin } from "@/lib/server/levytate-request-origin";
-import { getLevyTateWebsiteOrigin } from "@/lib/levytate/hosts";
+import { getLevyTateWebsiteOrigin, levyTateAuthCallbackUrl } from "@/lib/levytate/hosts";
 import { getLevyTateSupabaseConfig, supabaseSelect } from "@/lib/server/levytate-supabase";
 
 export class ClientRequestError extends Error {
@@ -9,6 +9,16 @@ export class ClientRequestError extends Error {
     super(message);
     this.name = "ClientRequestError";
   }
+}
+
+/** Check the public entry point before an invitation is reserved or any email is sent. */
+export function emailCallbackForRequest(request: Request, path: "/levytate/auth/callback" | "/levytate/provider/auth/callback") {
+  const origin = applicationRequestOrigin(request);
+  const callback = new URL(levyTateAuthCallbackUrl(origin, path));
+  if (process.env.VERCEL_ENV === "production" && origin !== callback.origin) {
+    throw new ClientRequestError(`Open ${callback.host} to request a sign-in link or send an invitation.`, 409);
+  }
+  return callback.href;
 }
 
 export async function readAuthenticatedJson(request: Request, actorEmail: string, maximumBytes = 64 * 1024) {

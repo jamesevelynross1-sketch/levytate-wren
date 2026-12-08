@@ -86,7 +86,7 @@ export function parseConfiguredOrigin(value: string | undefined) {
 }
 
 // Only the pinned production candidate can use its own protected deployment URL
-// for host-only cookies and email callbacks before the live domain is assigned.
+// for host-only cookies during internal release checks.
 function pilotAcceptanceHost(): string | null {
   const sha = process.env.LEVYTATE_PILOT_ACCEPTANCE_SHA;
   if (process.env.VERCEL_ENV !== "production" || !sha || !/^[a-f0-9]{40}$/.test(sha)
@@ -95,8 +95,16 @@ function pilotAcceptanceHost(): string | null {
   return host && /^[a-z0-9-]+\.vercel\.app$/.test(host) ? host : null;
 }
 
+function configuredPlatformOrigin() {
+  // An immutable deployment URL can require the hosting team's SSO.
+  // Customer links must use the permanent product address on production.
+  return process.env.VERCEL_ENV === "production"
+    ? DEFAULT_PLATFORM_ORIGIN
+    : parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL);
+}
+
 export function getLevyTatePlatformHost() {
-  return new URL(parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL) ?? DEFAULT_PLATFORM_ORIGIN).hostname;
+  return new URL(configuredPlatformOrigin() ?? DEFAULT_PLATFORM_ORIGIN).hostname;
 }
 
 export function getLevyTateWebsiteOrigin() {
@@ -104,9 +112,7 @@ export function getLevyTateWebsiteOrigin() {
 }
 
 export function getLevyTatePlatformOrigin(requestOrigin?: string) {
-  const acceptanceHost = pilotAcceptanceHost();
-  if (acceptanceHost && requestOrigin === `https://${acceptanceHost}`) return requestOrigin;
-  const configured = parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL);
+  const configured = configuredPlatformOrigin();
   if (configured) return configured;
 
   if (requestOrigin) {
@@ -129,7 +135,7 @@ export function getLevyTatePlatformOrigin(requestOrigin?: string) {
 }
 
 export function getLevyTateLinkOrigin() {
-  const configured = parseConfiguredOrigin(process.env.LEVYTATE_APP_BASE_URL);
+  const configured = configuredPlatformOrigin();
   if (configured) return configured;
 
   if (process.env.VERCEL_ENV === "preview") {

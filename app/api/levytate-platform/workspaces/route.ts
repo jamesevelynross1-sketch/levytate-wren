@@ -1,11 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { levytateBetaSessionCookie } from "@/lib/levytate/config/beta-access";
-import { levyTateAuthCallbackUrl } from "@/lib/levytate/hosts";
 import { readAuthorisedLevyTateBetaSession } from "@/lib/server/levytate-authorised-session";
 import { ClientWorkspaceAdminError, createClientWorkspace, inviteClientWorkspaceUser, listClientWorkspaces, provisionClientWorkspaceUser, updateClientWorkspaceUser } from "@/lib/server/levytate-client-workspace-admin";
-import { ClientRequestError, readBrowserJson, requireActionKeys, assertAuthenticatedWrite, assertExpectedAccount } from "@/lib/server/levytate-request-boundary";
-import { applicationRequestUrl } from "@/lib/server/levytate-request-origin";
+import { ClientRequestError, emailCallbackForRequest, readBrowserJson, requireActionKeys, assertAuthenticatedWrite, assertExpectedAccount } from "@/lib/server/levytate-request-boundary";
 import { suspendClientTenant } from "@/lib/server/levytate-tenant-lifecycle";
 
 async function session() {
@@ -35,7 +33,7 @@ export async function POST(request: Request) {
     }
     if (body.action === "invite_user") {
       requireActionKeys(body, ["action", "userId", "requestId", "expectedGeneration"]);
-      return reply({ ok: true, user: await inviteClientWorkspaceUser(current, body, levyTateAuthCallbackUrl(applicationRequestUrl(request).href, "/levytate/auth/callback"), request) });
+      return reply({ ok: true, user: await inviteClientWorkspaceUser(current, body, emailCallbackForRequest(request, "/levytate/auth/callback"), request) });
     }
     return reply({ message: "A supported client workspace action is required." }, 400);
   } catch (error) { return failure(error); }
