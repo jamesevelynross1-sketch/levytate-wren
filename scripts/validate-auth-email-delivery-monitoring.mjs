@@ -22,7 +22,11 @@ check("RLS is enabled and forced", /enable row level security/.test(migration) &
 check("browser roles have no table or cleanup access", /revoke all on table[\s\S]*from public, anon, authenticated/.test(migration) && /revoke all on function[\s\S]*from public, anon, authenticated/.test(migration));
 check("service role is the sole database API principal", /to service_role/.test(migration) && !/grant .* to (anon|authenticated)/.test(migration));
 check("retention is 90 days with bounded cleanup", /interval '90 days'/.test(migration) && /limit p_batch_size/.test(migration) && /p_batch_size > 10000/.test(migration));
-check("raw request body is verified using Svix", /new Webhook\(secret\)\.verify\(rawBody/.test(delivery) && /await request\.text\(\)/.test(route));
+check("bounded raw request body is passed to the Svix verifier",
+  route.includes("rawBody = await readBoundedText(request, resendWebhookMaxBytes)") &&
+  route.includes("processResendDeliveryWebhook(rawBody, request.headers)") &&
+  delivery.includes("new Webhook(secret).verify(rawBody,")
+);
 check("unsigned requests are rejected", /invalid_signature/.test(delivery) && /status: 401/.test(route));
 check("payload size is bounded before processing", /resendWebhookMaxBytes/.test(route) && /status: 413/.test(route));
 check("replay protection is database backed", /resolution=ignore-duplicates/.test(delivery) && /provider_event_id/.test(migration));
